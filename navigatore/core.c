@@ -390,13 +390,13 @@ static void sStart(const char*q,int cx,int cy){sNew();if(!haveMap){sPub();return
   for(int i=0;q[i]&&nt<6;){while(q[i]&&up(q[i])==' ')i++;int n=0;while(q[i]&&up(q[i])!=' '){if(n<23)ss.tk[nt][n++]=up(q[i]);i++;}if(n){ss.tk[nt][n]=0;ss.tl[nt++]=n;}}
   ss.nt=nt;int b=-1;for(int i=0;i<nt;i++)if(!isStop(ss.tk[i],ss.tl[i])&&(ss.tk[i][0]>'9'||nt==1)&&(b<0||ss.tl[i]>ss.tl[b]))b=i;
   if(b<0&&nt==1&&ss.tl[0]>=3)b=0;if(b<0||ss.tl[b]<2){sPub();return;}
-  ss.b=b;ss.n=imin(8,ss.tl[b]);ss.lim=ss.tl[b]<3?768:MI;ss.ni=ss.i0=ss.ie=ss.ci=ss.k=0;
+  ss.b=b;ss.n=imin(8,ss.tl[b]);ss.lim=MI;ss.ni=ss.i0=ss.ie=ss.ci=ss.k=0;
   /* civico scritto nella ricerca */
   const char*t=0;ss.num=0;for(int i=0;q[i];i++)if(q[i]>='0'&&q[i]<='9'&&(!i||q[i-1]==' '))t=q+i;if(t){int n=0;while(t[n]&&t[n]!=' '&&n<8){ss.nb[n]=up(t[n]);n++;}ss.nb[n]=0;ss.num=n;}
   ss.st=1;}
 static int kCmp(const u8*k){for(int i=0;i<ss.n;i++){int c=(int)k[i]-(u8)ss.tk[ss.b][i];if(c)return c;}return 0;}
 static void sRec_(u8*r){char*nm=(char*)r+16,*ct=(char*)r+56,*ad=(char*)r+84;int ok=1,inn=1;for(int j=0;j<ss.nt&&ok;j++){const char*t=ss.tk[j];int l=ss.tl[j],h=hasTok(nm,t,l);if(!h){if(r[8]==9&&t[0]<='9')continue;inn=0;ok=hasTok(ct,t,l)||hasTok(ad,t,l);}}
-  if(!ok)return;int x=*(int*)r,y=*(int*)(r+4),ty=r[8];static const u8 tb[20]={0,4,9,24,22,26,40,30,30,18,30,34,24,28,26,30,24,24,30,32};int sc=tb[imin(ty,19)]*1000+imin(u2m(dist(x,y,ss.cx,ss.cy)),200000)/3;
+  if(!ok)return;int x=*(int*)r,y=*(int*)(r+4),ty=r[8];static const u8 tb[20]={0,4,9,24,22,26,40,30,30,18,30,34,24,28,26,30,24,24,30,32};int sc=tb[imin(ty,19)]*1000+imin(u2m(dist(x,y,ss.cx,ss.cy)),200000)/(ty<=1?16:ty==2?8:3); /* le citta' contano anche se lontane */
   int L=0;for(int j=0;j<ss.nt;j++)L+=ss.tl[j]+1;if(inn&&slen(nm)<=L)sc-=30000;for(int j=0;j<nrw;j++)if(rw[j].x==x&&rw[j].y==y)return;addRes(r,sc);}
 /* un pezzo di lavoro, al massimo una o due letture; restituisce 1 se ci sono risultati nuovi da mostrare */
 static int sStep(void){static u8 kb_[6144];static u8 top[1024][9];

@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.3.1
+
+- Program: if an older version is still running in the background, it is closed and replaced, so it can no longer put the old app back on the navigator.
+- Program: the app on the navigator is updated as soon as the navigator is connected, even without copying a map.
+- Navigator: searching a city lists the city first, even when it is far away.
+
 ## 4.3.0
 
 - Navigator: much smoother address keyboard. Keys react on touch, only the pressed key is redrawn and the search runs in small steps with fewer reads from the SD card.

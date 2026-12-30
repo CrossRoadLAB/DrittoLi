@@ -1,5 +1,5 @@
 #define NOME "DrittoLi"
-#define VERS "4.3"
+#define VERS "4.3.1"
 static int vSay(const char*a,const char*b,const char*c,const char*d);
 int p_say(const char*const*f,int n);u32 p_utc(void); void p_setutc(u32 t);
 /* riquadro in stile Live Recording Editor: angoli stretti e bordo sottile */

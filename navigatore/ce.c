@@ -266,7 +266,7 @@ int start(u32 inst){static u32 msg[8];u32 c[10],pi[4];static W me[260];static co
   mkwav(2,1500,120,0);mkwav(0,880,900,0);mkwav(1,1175,2400,800);
   {u32 id,th=CreateThread(0,0,gps,0,0,&id);if(th)CloseHandle(th);}
   u32 t0=GetTickCount();if(pcMode)ui_pc();else ui_start();
-  {static u32 ms[8];ms[0]=32;GlobalMemoryStatus(ms);if(!pcMode){wsprintfW(buf,L"DrittoLi 4.3 (CrossRoad LAB) - schermo %dx%d - mappa %d in %u ms - RAM libera %u KB - nodi %u principali %u",GetSystemMetrics(0),GetSystemMetrics(1),haveMap,GetTickCount()-t0,ms[3]>>10,Nn,oN);out(buf);}}
+  {static u32 ms[8];ms[0]=32;GlobalMemoryStatus(ms);if(!pcMode){wsprintfW(buf,L"DrittoLi 4.3.1 (CrossRoad LAB) - schermo %dx%d - mappa %d in %u ms - RAM libera %u KB - nodi %u principali %u",GetSystemMetrics(0),GetSystemMetrics(1),haveMap,GetTickCount()-t0,ms[3]>>10,Nn,oN);out(buf);}}
   SetTimer(hwnd,1,40,0);
   while(GetMessageW(msg,0,0,0)>0){TranslateMessage(msg);DispatchMessageW(msg);}
 fine:TerminateProcess(66,0);return 0;}

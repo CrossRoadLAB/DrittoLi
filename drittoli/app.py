@@ -1,6 +1,6 @@
 """DrittoLi (CrossRoad LAB) - programma per PC e Mac. Scarica le mappe OpenStreetMap da Geofabrik, le converte e le copia sul navigatore.
 La finestra mostra una pagina servita solo su questo computer (127.0.0.1)."""
-import os, sys, json, time, struct, threading, subprocess, shutil, hashlib, urllib.request, secrets, string, ssl, webbrowser, email.utils, filecmp, plistlib
+import os, re, sys, json, time, struct, threading, subprocess, shutil, hashlib, urllib.request, secrets, string, ssl, webbrowser, email.utils, filecmp, plistlib
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from . import __version__, mappe
 QUI = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
@@ -264,7 +264,10 @@ def guardiano(apri):
         if d and not prima:
             if apri: apri_finestra()
             s = sul_nav(d)
-            if os.path.isdir(os.path.join(d, 'CRLAB')): scrivi_ora(d)
+            if os.path.isdir(os.path.join(d, 'CRLAB')):
+                scrivi_ora(d)
+                try: app_su_sd(d)              # app del navigatore sempre alla versione di questo programma
+                except OSError as e: STATO['err'] = M('testo', str(e))
             if s and s.get('id') in Z and STATO['auto']:
                 try:
                     if s.get('v') != FORMATO or remoto(Z[s['id']]['url'])[1] != s.get('lm') or (not modo(s['id']) and pedaggi() != s.get('ped')):
@@ -302,7 +305,7 @@ class H(BaseHTTPRequestHandler):
         if not self.ok(): return self.out(b'', c=403)
         if self.path == '/': return self.out(open(os.path.join(QUI, 'pagina.html'), encoding='utf-8').read().replace('@@TOKEN@@', TOKEN).replace('@@LINGUE@@', open(os.path.join(QUI, 'lingue.json'), encoding='utf-8').read()).encode(), 'text/html')
         if self.path == '/stato': return self.out(json.dumps(stato()).encode())
-        if self.path == '/chi': return self.out(b'crossroad-nav')
+        if self.path == '/chi': return self.out(b'crossroad-nav ' + __version__.encode())
         self.out(b'', c=404)
     def do_POST(self):
         if not self.ok() or self.headers.get('X-Token') != TOKEN: return self.out(b'{}', c=403)
@@ -322,6 +325,29 @@ class H(BaseHTTPRequestHandler):
 PORTA = int(os.environ.get('CRNAV_PORTA', 8737)); URL = 'http://127.0.0.1:%d/' % PORTA
 def occupato(): return any(j.get('fase') in ('attesa', 'scarico', 'converto', 'copio') for j in list(JOB.values()))
 def apri_finestra(): subprocess.Popen(me_stesso('--finestra'), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+def chiudi_vecchio():
+    """Se in sottofondo gira un'altra versione la chiude: altrimenti rimetterebbe sul navigatore l'app vecchia. Falso se e' la stessa versione o sta lavorando."""
+    try:
+        chi = urllib.request.urlopen(URL + 'chi', timeout=3).read().decode()
+        if not chi.startswith('crossroad-nav') or chi == 'crossroad-nav ' + __version__: return False
+        s = json.loads(urllib.request.urlopen(URL + 'stato', timeout=10).read())
+        if any((z.get('job') or {}).get('fase') in ('attesa', 'scarico', 'converto', 'copio') for z in s['zone']): return False
+        t = re.search(r'["\']([A-Za-z0-9_-]{22})["\']', urllib.request.urlopen(URL, timeout=3).read().decode())
+        if not t: return False
+        urllib.request.urlopen(urllib.request.Request(URL, b'{"cmd":"chiudi"}', {'X-Token': t[1]}), timeout=3).read()
+        time.sleep(1.5); return True
+    except Exception: return False
+
+def avvio_vecchio():
+    """Il primo programma partiva con il computer da un altro file: lo si sostituisce con quello nuovo."""
+    if os.name != 'nt': return
+    v = os.path.join(os.environ.get('APPDATA', ''), r'Microsoft\Windows\Start Menu\Programs\Startup', 'CrossRoad NAV mappe.vbs')
+    try:
+        if os.path.exists(v):
+            os.remove(v)
+            if avvio_file() and not os.path.exists(avvio_file()): avvio_cambia()
+    except OSError: pass
 
 def finestra(mio):
     """Finestra vera del programma. Se il motore grafico del sistema manca, si usa il browser."""
@@ -345,10 +371,14 @@ def finestra(mio):
 def main(a):
     if '--finestra' in a: finestra(False); return 0
     sf = '--sfondo' in a
-    try: srv = ThreadingHTTPServer(('127.0.0.1', PORTA), H)
-    except OSError:                       # gia' aperto: mostra la finestra di quello
-        if not sf: finestra(False)
-        return 0
+    avvio_vecchio()
+    if os.name == 'nt': ThreadingHTTPServer.allow_reuse_address = False   # su Windows due programmi potrebbero prendere la stessa porta
+    for n in (0, 1):
+        try: srv = ThreadingHTTPServer(('127.0.0.1', PORTA), H); break
+        except OSError:                   # gia' aperto: se e' un'altra versione prende il suo posto, altrimenti ne mostra la finestra
+            if n == 0 and chiudi_vecchio(): continue
+            if not sf: finestra(False)
+            return 0
     for t, x in ((lavoratore, ()), (guardiano, (sf,)), (srv.serve_forever, ())): threading.Thread(target=t, args=x, daemon=True).start()
     if sf or not finestra(True):
         while True: time.sleep(3600)
