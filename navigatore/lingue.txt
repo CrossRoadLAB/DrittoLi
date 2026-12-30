@@ -143,3 +143,6 @@ con segnale|with signal|con señal|avec signal|mit Signal|com sinal|с сигн�
 usati|used|usados|utilisés|genutzt|usados|в работе|使用|使用
 La prima volta può volerci un quarto d'ora|The first time can take 15 minutes|La primera vez puede tardar 15 min|La première fois : jusqu'à 15 min|Beim ersten Mal bis zu 15 Minuten|A primeira vez pode levar 15 min|Первый раз - до 15 минут|首次定位可能需要15分钟|初回は15分ほどかかります
 RIAVVIA IL GPS|RESTART GPS|REINICIAR GPS|REDÉMARRER LE GPS|GPS NEU STARTEN|REINICIAR GPS|ПЕРЕЗАПУСТИТЬ GPS|重启GPS|GPSを再起動
+TORNA ALLA HOME|BACK TO HOME|VOLVER AL INICIO|RETOUR À L'ACCUEIL|ZUR STARTSEITE|VOLTAR AO INÍCIO|НА ГЛАВНУЮ|返回主页|ホームに戻る
+Pedaggio|Toll|Peaje|Péage|Maut|Portagem|Оплата|过路费|通行料
+Percorso senza pedaggi|Route without tolls|Ruta sin peajes|Trajet sans péage|Route ohne Maut|Percurso sem portagens|Маршрут без оплаты|路线无收费|無料のルート

@@ -366,30 +366,52 @@ typedef struct{int x,y;u8 ty;char n[48],c[62];int sc;u32 ao;int an;}Res;
 #define RSZ 116 /* x,y,tipo,-,quanti civici,dove,nome 40,comune 28,indirizzo 32 */
 
 #define MR 24
-static Res rs[MR];static int nrs;
+static Res rs[MR],rw[MR];static int nrs,nrw; /* rs mostrati, rw in preparazione */
 static const char DEACC[]="AAAAAAACEEEEIIIIDNOOOOO OUUUUY  AAAAAAACEEEEIIIIDNOOOOO OUUUUY Y";
 static int up(int c){c&=255;if(c>='a'&&c<='z')return c-32;if((c>='A'&&c<='Z')||(c>='0'&&c<='9'))return c;if(c>=192)return DEACC[c-192];return ' ';}
 static int hasTok(const char*s,const char*t,int n){int st=1;for(int i=0;s[i];i++){int c=up(s[i]);if(st&&c!=' '){int j=0;while(j<n&&s[i+j]&&up(s[i+j])==t[j])j++;if(j==n)return 1;}st=c==' ';}return 0;}
 static const char STOPW[]=" VIA VIALE PIAZZA PIAZZALE CORSO STRADA LARGO VICOLO DEL DELLA DELLE DEGLI DEI DI DA DE DAL E IL LA LO LE GLI AL ALLA IN CON SAN SANTA SANTO RAMO CALLE LOCALITA PROVINCIALE STATALE COMUNALE ";
 static int isStop(const char*t,int n){for(int i=0;STOPW[i];i++)if(STOPW[i]==' '){int j=0;while(j<n&&STOPW[i+1+j]==t[j])j++;if(j==n&&STOPW[i+1+j]==' ')return 1;}return 0;}
-static void addRes(u8*r,int sc){int x=*(int*)r,y=*(int*)(r+4);int i=nrs<MR?nrs++:MR-1;if(i==MR-1&&nrs==MR&&rs[i].sc<=sc&&rs[i].n[0])return;while(i>0&&rs[i-1].sc>sc){rs[i]=rs[i-1];i--;}
-  Res*q=rs+i;q->x=x;q->y=y;q->ty=r[8];q->sc=sc;q->an=*(u16*)(r+10);q->ao=*(u32*)(r+12);scpy(q->n,(char*)r+16,40);char b[70],*p=b;b[0]=0;if(r[84]){p=ps(p,(char*)r+84);if(r[56])p=ps(p,", ");}ps(p,(char*)r+56);scpy(q->c,b,62);}
+static void addRes(u8*r,int sc){int x=*(int*)r,y=*(int*)(r+4);int i=nrw<MR?nrw++:MR-1;if(i==MR-1&&nrw==MR&&rw[i].sc<=sc&&rw[i].n[0])return;while(i>0&&rw[i-1].sc>sc){rw[i]=rw[i-1];i--;}
+  Res*q=rw+i;q->x=x;q->y=y;q->ty=r[8];q->sc=sc;q->an=*(u16*)(r+10);q->ao=*(u32*)(r+12);scpy(q->n,(char*)r+16,40);char b[70],*p=b;b[0]=0;if(r[84]){p=ps(p,(char*)r+84);if(r[56])p=ps(p,", ");}ps(p,(char*)r+56);scpy(q->c,b,62);}
 /* numero civico: posizione esatta se c'e', altrimenti il piu' vicino */
 static void civico(Res*q,const char*t){if(!q->an||hA<0)return;int v=0;const char*z=t;while(*z>='0'&&*z<='9')v=v*10+*z++-'0';static u8 b[16*64];int bd=1<<30,bx=0,by=0;char bn[10];bn[0]=0;
   for(int i=0;i<q->an;i+=64){int m=imin(64,q->an-i);if(p_read(hA,8+(q->ao+i)*16,b,m*16)!=m*16)break;for(int k=0;k<m;k++){u8*e=b+16*k;int w=0;char*s=(char*)e+8;while(*s>='0'&&*s<='9')w=w*10+*s++-'0';int d=iabs(w-v)*4;const char*y=z;while(*s&&*y&&up(*s)==*y){s++;y++;}if(*s||*y)d+=1;if(d<bd){bd=d;bx=*(int*)e;by=*(int*)(e+4);char tt[9];mcpy(tt,e+8,8);tt[8]=0;scpy(bn,tt,9);}}if(!bd)break;}
   if(bd<1<<30){q->x=bx;q->y=by;int l=slen(q->n);if(l<38){q->n[l]=' ';scpy(q->n+l+1,bn,9);}}}
 static u8 blk[8000];static u32 blkO=~0u;
 static u8*recAt(u32 i){u32 o=12+sKey*12+i*RSZ;if(blkO==~0u||o<blkO||o+RSZ>blkO+8000){blkO=o>2320?o-2320:0;p_read(hS,blkO,blk,8000);}return blk+(o-blkO);}
-static void search0(const char*q,int cx,int cy){char tk[6][24];int tl[6],nt=0;nrs=0;mset(rs,0,sizeof rs);if(!haveMap)return;
-  for(int i=0;q[i]&&nt<6;){while(q[i]&&up(q[i])==' ')i++;int n=0;while(q[i]&&up(q[i])!=' '){if(n<23)tk[nt][n++]=up(q[i]);i++;}if(n){tk[nt][n]=0;tl[nt++]=n;}}
-  int b=-1;for(int i=0;i<nt;i++)if(!isStop(tk[i],tl[i])&&(tk[i][0]>'9'||nt==1)&&(b<0||tl[i]>tl[b]))b=i;if(b<0){if(nt!=1||tl[0]<3)return;b=0;}if(tl[b]<2)return;
-  int n=imin(8,tl[b]);u32 a=0,z=sKey;char k[12];while(a<z){u32 m=(a+z)/2;p_read(hS,12+m*12,k,12);int c=0;for(int i=0;i<n&&!c;i++)c=(u8)k[i]-(u8)tk[b][i];if(c<0)a=m+1;else z=m;}
-  static u8 kb[6144];for(int done=0;done<3072&&a<sKey;){int m=imin(512,(int)(sKey-a));p_read(hS,12+a*12,kb,m*12);for(int i=0;i<m;i++,done++){u8*K=kb+12*i;for(int j=0;j<n;j++)if(K[j]!=(u8)tk[b][j])return;
-      u8*r=recAt(*(u32*)(K+8));char*nm=(char*)r+16,*ct=(char*)r+56,*ad=(char*)r+84;int ok=1,inn=1;for(int j=0;j<nt&&ok;j++){int h=hasTok(nm,tk[j],tl[j]);if(!h){if(r[8]==9&&tk[j][0]<='9')continue;inn=0;ok=hasTok(ct,tk[j],tl[j])||hasTok(ad,tk[j],tl[j]);}}
-      if(!ok)continue;int x=*(int*)r,y=*(int*)(r+4),ty=r[8];static const u8 tb[20]={0,4,9,24,22,26,40,30,30,18,30,34,24,28,26,30,24,24,30,32};int sc=tb[imin(ty,19)]*1000+imin(u2m(dist(x,y,cx,cy)),200000)/3;
-      int L=0;for(int j=0;j<nt;j++)L+=tl[j]+1;if(inn&&slen(nm)<=L)sc-=30000;
-      int dup=0;for(int j=0;j<nrs;j++)if(rs[j].x==x&&rs[j].y==y)dup=1;if(!dup)addRes(r,sc);}a+=m;}}
-static void search(const char*q,int cx,int cy){search0(q,cx,cy);/* civico scritto nella ricerca */const char*t=0;for(int i=0;q[i];i++)if(q[i]>='0'&&q[i]<='9'&&(!i||q[i-1]==' '))t=q+i;if(!t)return;char b[10];int n=0;while(t[n]&&t[n]!=' '&&n<8){b[n]=up(t[n]);n++;}b[n]=0;for(int i=0;i<nrs;i++)if(rs[i].ty==9&&!hasTok(rs[i].n,b,n))civico(rs+i,b);}
-static void nearPoi(int ty,int cx,int cy){nrs=0;mset(rs,0,sizeof rs);static u32 id[MR];static int ds[MR];int n=0;
+/* ricerca a piccoli passi: la tastiera resta pronta mentre la scheda, lenta, viene letta. sStart prepara, sStep fa un pezzo, sPub mostra */
+#define MI 3072
+static struct{int st,nt,b,n,cx,cy,k,ni,i0,ie,lim,num,ci;u32 a;int tl[6];char tk[6][24],nb[10];}ss;
+static u32 ids[MI];
+static void sPub(void){nrs=nrw;mcpy(rs,rw,sizeof rs);}
+static void sNew(void){ss.st=0;nrw=0;mset(rw,0,sizeof rw);}
+static void sStart(const char*q,int cx,int cy){sNew();if(!haveMap){sPub();return;}ss.cx=cx;ss.cy=cy;int nt=0;
+  for(int i=0;q[i]&&nt<6;){while(q[i]&&up(q[i])==' ')i++;int n=0;while(q[i]&&up(q[i])!=' '){if(n<23)ss.tk[nt][n++]=up(q[i]);i++;}if(n){ss.tk[nt][n]=0;ss.tl[nt++]=n;}}
+  ss.nt=nt;int b=-1;for(int i=0;i<nt;i++)if(!isStop(ss.tk[i],ss.tl[i])&&(ss.tk[i][0]>'9'||nt==1)&&(b<0||ss.tl[i]>ss.tl[b]))b=i;
+  if(b<0&&nt==1&&ss.tl[0]>=3)b=0;if(b<0||ss.tl[b]<2){sPub();return;}
+  ss.b=b;ss.n=imin(8,ss.tl[b]);ss.lim=ss.tl[b]<3?768:MI;ss.ni=ss.i0=ss.ie=ss.ci=ss.k=0;
+  /* civico scritto nella ricerca */
+  const char*t=0;ss.num=0;for(int i=0;q[i];i++)if(q[i]>='0'&&q[i]<='9'&&(!i||q[i-1]==' '))t=q+i;if(t){int n=0;while(t[n]&&t[n]!=' '&&n<8){ss.nb[n]=up(t[n]);n++;}ss.nb[n]=0;ss.num=n;}
+  ss.st=1;}
+static int kCmp(const u8*k){for(int i=0;i<ss.n;i++){int c=(int)k[i]-(u8)ss.tk[ss.b][i];if(c)return c;}return 0;}
+static void sRec_(u8*r){char*nm=(char*)r+16,*ct=(char*)r+56,*ad=(char*)r+84;int ok=1,inn=1;for(int j=0;j<ss.nt&&ok;j++){const char*t=ss.tk[j];int l=ss.tl[j],h=hasTok(nm,t,l);if(!h){if(r[8]==9&&t[0]<='9')continue;inn=0;ok=hasTok(ct,t,l)||hasTok(ad,t,l);}}
+  if(!ok)return;int x=*(int*)r,y=*(int*)(r+4),ty=r[8];static const u8 tb[20]={0,4,9,24,22,26,40,30,30,18,30,34,24,28,26,30,24,24,30,32};int sc=tb[imin(ty,19)]*1000+imin(u2m(dist(x,y,ss.cx,ss.cy)),200000)/3;
+  int L=0;for(int j=0;j<ss.nt;j++)L+=ss.tl[j]+1;if(inn&&slen(nm)<=L)sc-=30000;for(int j=0;j<nrw;j++)if(rw[j].x==x&&rw[j].y==y)return;addRes(r,sc);}
+/* un pezzo di lavoro, al massimo una o due letture; restituisce 1 se ci sono risultati nuovi da mostrare */
+static int sStep(void){static u8 kb_[6144];static u8 top[1024][9];
+  switch(ss.st){
+  case 1:{/* ricerca binaria: i primi 10 livelli restano in memoria, l'ultimo tratto si legge in un colpo */u32 a=0,z=sKey,nd=1;while(z-a>512){u32 m=(a+z)/2;u8 k[12],*p=k;if(nd<1024){p=top[nd];if(!p[8]){p_read(hS,12+m*12,p,8);p[8]=1;}}else p_read(hS,12+m*12,k,8);nd*=2;if(kCmp(p)<0){a=m+1;nd++;}else z=m;}
+    int n=(int)(z-a);if(n){p_read(hS,12+a*12,kb_,n*12);int i=0;while(i<n&&kCmp(kb_+12*i)<0)i++;a+=i;}ss.a=a;ss.st=2;return 0;}
+  case 2:{int m=imin(ss.ni?512:256,imin((int)(sKey-ss.a),ss.lim-ss.ni)),i=0;if(m>0)p_read(hS,12+ss.a*12,kb_,m*12);for(;i<m&&!kCmp(kb_+12*i);i++)ids[ss.ni++]=*(u32*)(kb_+12*i+8);ss.a+=m;ss.k=i<m||m<=0||ss.ni>=ss.lim||ss.a>=sKey;
+    if(ss.i0&&!ss.k)return 0;/* legge i record in ordine di posizione: molte meno letture */
+    for(int g=(ss.ni-ss.i0)/2;g>0;g/=2)for(int p=ss.i0+g;p<ss.ni;p++){u32 v=ids[p];int q=p;while(q-g>=ss.i0&&ids[q-g]>v){ids[q]=ids[q-g];q-=g;}ids[q]=v;}ss.ie=ss.ni;ss.st=3;return 0;}
+  case 3:{if(ss.i0<ss.ie){int i=ss.i0,e=i;while(e+1<ss.ie&&(ids[e+1]-ids[i]+1)*RSZ<=sizeof blk)e++;blkO=~0u;p_read(hS,12+sKey*12+ids[i]*RSZ,blk,(ids[e]-ids[i]+1)*RSZ);for(int j=i;j<=e;j++)if(j==i||ids[j]!=ids[j-1])sRec_(blk+(ids[j]-ids[i])*RSZ);ss.i0=e+1;return 0;}
+    if(ss.k){ss.st=ss.num?4:0;if(!ss.num){sPub();return 1;}return 0;}ss.st=2;if(!ss.num&&nrw&&ss.ie<=256){sPub();return 1;}return 0;}
+  case 4:{if(ss.ci<nrw){Res*r=rw+ss.ci++;if(r->ty==9&&!hasTok(r->n,ss.nb,ss.num))civico(r,ss.nb);return 0;}ss.st=0;sPub();return 1;}}
+  return 0;}
+static int sRun(u32 ms){int r=0;u32 t=p_ms();while(ss.st){r|=sStep();if(p_ms()-t>=ms)break;}return r;}
+static void search(const char*q,int cx,int cy){sStart(q,cx,cy);while(ss.st)sStep();}
+static void nearPoi(int ty,int cx,int cy){sNew();static u32 id[MR];static int ds[MR];int n=0;
   for(u32 i=0;i<npoi;i++){if((int)(poi[i].r>>24)!=ty)continue;int d=dist(poi[i].x,poi[i].y,cx,cy);if(n==12&&d>=ds[11])continue;int j=n<12?n++:11;while(j>0&&ds[j-1]>d){ds[j]=ds[j-1];id[j]=id[j-1];j--;}ds[j]=d;id[j]=poi[i].r&0xFFFFFF;}
-  for(int i=0;i<n;i++){u8*r=recAt(id[i]);addRes(r,ds[i]);}}
+  for(int i=0;i<n;i++){u8*r=recAt(id[i]);addRes(r,ds[i]);}sPub();}

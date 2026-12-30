@@ -122,6 +122,7 @@ int p_save(const char*n,const void*b,u32 c){W p[64];u32 k=0;if(pcMode)return 0;p
 int p_load(const char*n,void*b,u32 c){int h=p_open(n);if(h<0)return 0;int k=p_read(h,0,b,c);p_close(h);return k;}
 u32 p_ms(void){return GetTickCount();}
 void p_present(void){u32 dc=GetDC(hwnd);BitBlt(dc,0,0,SW,SH,memdc,0,0,0x00CC0020);ReleaseDC(hwnd,dc);}
+void p_part(int x,int y,int w,int h){u32 dc=GetDC(hwnd);BitBlt(dc,x,y,w,h,memdc,x,y,0x00CC0020);ReleaseDC(hwnd,dc);}
 u32 p_utc(void){W t[8];GetSystemTime(t);if(t[0]<2000||t[0]>2100)return 0;return days(t[0],t[1],t[3])*86400u+t[4]*3600u+t[5]*60u+t[6];}
 void p_setutc(u32 u){W t[8];int Y,M,D;civil(u,&Y,&M,&D);u%=86400;t[0]=Y;t[1]=M;t[2]=0;t[3]=D;t[4]=u/3600;t[5]=u/60%60;t[6]=u%60;t[7]=0;SetSystemTime(t);}
 static u8 wav[3][44+4000];
@@ -265,7 +266,7 @@ int start(u32 inst){static u32 msg[8];u32 c[10],pi[4];static W me[260];static co
   mkwav(2,1500,120,0);mkwav(0,880,900,0);mkwav(1,1175,2400,800);
   {u32 id,th=CreateThread(0,0,gps,0,0,&id);if(th)CloseHandle(th);}
   u32 t0=GetTickCount();if(pcMode)ui_pc();else ui_start();
-  {static u32 ms[8];ms[0]=32;GlobalMemoryStatus(ms);if(!pcMode){wsprintfW(buf,L"DrittoLi 4.2 (CrossRoad LAB) - schermo %dx%d - mappa %d in %u ms - RAM libera %u KB - nodi %u principali %u",GetSystemMetrics(0),GetSystemMetrics(1),haveMap,GetTickCount()-t0,ms[3]>>10,Nn,oN);out(buf);}}
+  {static u32 ms[8];ms[0]=32;GlobalMemoryStatus(ms);if(!pcMode){wsprintfW(buf,L"DrittoLi 4.3 (CrossRoad LAB) - schermo %dx%d - mappa %d in %u ms - RAM libera %u KB - nodi %u principali %u",GetSystemMetrics(0),GetSystemMetrics(1),haveMap,GetTickCount()-t0,ms[3]>>10,Nn,oN);out(buf);}}
   SetTimer(hwnd,1,40,0);
   while(GetMessageW(msg,0,0,0)>0){TranslateMessage(msg);DispatchMessageW(msg);}
 fine:TerminateProcess(66,0);return 0;}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.3.0
+
+- Navigator: much smoother address keyboard. Keys react on touch, only the pressed key is redrawn and the search runs in small steps with fewer reads from the SD card.
+- Navigator: the toll of the selected route is shown on its own line in the preview and stays on the map during guidance.
+- Navigator: one single page of navigation settings with a "Back to home" button; signs, voice, sounds and simulation moved to the system settings.
+
 ## 4.2.0
 
 - First release: a second life for the SkyWay NAVI-3545, with a real program for Windows and macOS.
