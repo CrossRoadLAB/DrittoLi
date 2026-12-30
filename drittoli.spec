@@ -14,7 +14,7 @@ a = Analysis(
     ["main.py"],
     binaries=binaries,
     datas=datas + [("drittoli/assets", "drittoli/assets"), ("LICENSE", "."), ("THIRD_PARTY.md", ".")],
-    hiddenimports=hidden + ["drittoli.app", "drittoli.mappe", "drittoli.selftest"],
+    hiddenimports=hidden + ["drittoli.app", "drittoli.legami", "drittoli.mappe", "drittoli.selftest"],
     excludes=["tkinter", "pytest", "matplotlib", "geopandas"],
 )
 pyz = PYZ(a.pure)

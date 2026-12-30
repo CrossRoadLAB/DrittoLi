@@ -146,3 +146,4 @@ RIAVVIA IL GPS|RESTART GPS|REINICIAR GPS|REDÉMARRER LE GPS|GPS NEU STARTEN|REIN
 TORNA ALLA HOME|BACK TO HOME|VOLVER AL INICIO|RETOUR À L'ACCUEIL|ZUR STARTSEITE|VOLTAR AO INÍCIO|НА ГЛАВНУЮ|返回主页|ホームに戻る
 Pedaggio|Toll|Peaje|Péage|Maut|Portagem|Оплата|过路费|通行料
 Percorso senza pedaggi|Route without tolls|Ruta sin peajes|Trajet sans péage|Route ohne Maut|Percurso sem portagens|Маршрут без оплаты|路线无收费|無料のルート
+CAMBIO ZONA|CHANGING AREA|CAMBIO DE ZONA|CHANGEMENT DE ZONE|GEBIETSWECHSEL|MUDANÇA DE ZONA|СМЕНА ЗОНЫ|切换区域|地域の切り替え

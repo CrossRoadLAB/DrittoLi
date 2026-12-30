@@ -221,8 +221,10 @@ def build(pbf, out, region='', date='', say=lambda pct, msg: None):
     for wi in np.nonzero(isR)[0]:
         a, b = off[wi], off[wi+1]; cut = np.nonzero(pj[a:b])[0] + a; last = cut[0]
         for e in cut[1:]:
-            while e - last > 120:                       # polilinee lunghe: nodi intermedi
-                m = last + 120; junc[inv[m]] = True; Eu.append(inv[last]); Ev.append(inv[m]); Ea.append(last); Eb.append(m); Ew.append(wi); last = m
+            while e - last > 120 or cum[e] - cum[last] > 2600:   # strade lunghe: nodi intermedi, cosi' ogni arco parte vicino a dove passa
+                m = min(last + 120, max(last + 1, int(np.searchsorted(cum[last:e], cum[last] + 2200)) + last))
+                if m >= e: break
+                junc[inv[m]] = True; Eu.append(inv[last]); Ev.append(inv[m]); Ea.append(last); Eb.append(m); Ew.append(wi); last = m
             Eu.append(inv[last]); Ev.append(inv[e]); Ea.append(last); Eb.append(e); Ew.append(wi); last = e
     Eu = np.array(Eu); Ev = np.array(Ev); Ea = np.array(Ea); Eb = np.array(Eb); Ew = np.array(Ew)
     # componente connessa principale

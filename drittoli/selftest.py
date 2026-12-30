@@ -28,10 +28,10 @@ def prova():
     from . import app as A
     f = os.path.join(casa, 'prova.osm.pbf'); piccola_mappa(f); i = 'monaco'; A.JOB[i] = dict(fase='attesa', pct=0, msg=[])
     A.converti(i, f, 'Wed, 30 Dec 2026 12:00:00 GMT'); assert A.JOB[i]['fase'] == 'fatto', A.JOB[i]
-    A.installa(i)
-    for x in ['CRLAB/' + y for y in A.FILES + ['info.json', 'ORA.BIN', 'CARTELLI.BIN', 'VOCI/ja/voice_left.wav']] + ['YGAutoRun.ini', 'drittoli.ico', 'MobileNavigator/MobileNavigator_orig.exe', 'MobileNavigator/welcome/WELCOME_320X240_originale.BMP']:
+    A.JOB['nav'] = dict(fase='attesa', pct=0, msg=[]); A.installa([i])
+    for x in ['CRLAB/Z/' + i + '/' + y for y in A.FILES + ['info.json']] + ['CRLAB/' + y for y in ['ZONE.BIN', 'ORA.BIN', 'CARTELLI.BIN', 'VOCI/ja/voice_left.wav']] + ['YGAutoRun.ini', 'drittoli.ico', 'MobileNavigator/MobileNavigator_orig.exe', 'MobileNavigator/welcome/WELCOME_320X240_originale.BMP']:
         assert os.path.getsize(os.path.join(sd, x)) > 0, x
-    assert A.sul_nav(sd)['id'] == i and open(os.path.join(sd, 'MobileNavigator', 'MobileNavigator.exe'), 'rb').read(2) == b'MZ'
+    assert list(A.sul_nav(sd)) == [i] and open(os.path.join(sd, 'MobileNavigator', 'MobileNavigator.exe'), 'rb').read(2) == b'MZ'
     s = A.ThreadingHTTPServer(('127.0.0.1', 0), A.H); threading.Thread(target=s.serve_forever, daemon=True).start(); u = 'http://127.0.0.1:%d' % s.server_port
     assert '@@' not in urllib.request.urlopen(u + '/').read().decode(); d = json.load(urllib.request.urlopen(u + '/stato')); assert d['nav'] == sd and len(d['zone']) > 500; s.shutdown()
     import webview  # la finestra

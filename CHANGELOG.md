@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.4.0
+
+- Several areas on the navigator at the same time, linked together: the app knows where the roads cross from one area to the next and changes area by itself while driving.
+- Routes across areas: total time, distance and toll in the preview, then guidance continues in the next area.
+- The search covers all the areas on the card.
+- Program: choose which areas to keep on the navigator; it copies the new ones, removes the others and links them.
+- Better road matching on long motorway sections (maps are converted again once).
+
 ## 4.3.1
 
 - Program: if an older version is still running in the background, it is closed and replaced, so it can no longer put the old app back on the navigator.

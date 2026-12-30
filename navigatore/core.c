@@ -140,7 +140,7 @@ typedef struct{int ci;u32 nn,ne;GN*n;GE*e;short*g;int ox,oy;}Cell;
 static int cell(int i,Cell*c){Slot*s;if(i<0||!(s=cellAt(i)))return 0;u32*h=(u32*)s->d;c->ci=i;c->nn=h[0];c->ne=h[1];c->n=(GN*)(h+3);c->e=(GE*)(c->n+c->nn);c->g=(short*)(c->e+c->ne);
   c->ox=(int)(cix[i].key>>16)<<15;c->oy=(int)(cix[i].key&0xFFFF)<<15;return 1;}
 static u32 eEnd(Cell*c,u32 k){return k+1<c->nn?c->n[k+1].e:c->ne;}
-static void nameOf(u32 off,char*b,int n){b[0]=0;if(!off)return;static struct{u32 o;char s[62];}nc[48];static int nx;
+static struct{u32 o;char s[62];}nc[48];static void nameOf(u32 off,char*b,int n){b[0]=0;if(!off)return;static int nx;
   for(int i=0;i<48;i++)if(nc[i].o==off){scpy(b,nc[i].s,n);return;}
   int k=nx++%48;mset(nc[k].s,0,62);p_read(hN,off,nc[k].s,61);nc[k].o=off;scpy(b,nc[k].s,n);}
 /* metri per unita' in Q16 */
@@ -150,24 +150,48 @@ static int u2m(int u){return (int)((i64)u*mpuQ>>16);} static int m2u(int m){retu
 static int dist(int x0,int y0,int x1,int y1){i64 a=x1-x0,b=y1-y0;return (int)isq((u64)(a*a+b*b));}
 static void ll2u(int latE6,int lonE6,int*x,int*y){*x=(int)(((i64)lonE6+180000000)*268435456/360000000);int q=latE6-30000000;if(q<0)q=0;int i=q/10000,f=q%10000;if(i>4199){i=4199;f=0;}*y=latT[i]+(int)((i64)(latT[i+1]-latT[i])*f/10000);}
 
+/* ---------------------------------------------------------------- zone */
+/* ZONE.BIN: le zone sulla scheda, dove si trovano, i passaggi fra una e l'altra e i tempi per arrivarci. Una sola zona e' in memoria */
+typedef struct{char id[24],nm[32];int cx,cy,cw,ch,tx,ty,tw,th;u16 nO,nI;u32 cov,rep,S,E,X,rs[4];}ZR;
+typedef struct{int x,y;u16 hd;u8 a,b;u16 back,oi,ii,rs;u32 f;u16 e,r2;}GT;
+#define ZMAX 16
+#define GMAX 1200
+static ZR*zr;static GT*gt;static int nz,ng,curZn,hZ=-1,zLd;
+static int zfile(int z,const char*n){char b[48];if(!nz)return p_open(n);ps(ps(ps(ps(b,"Z\\"),zr[z].id),"\\"),n);return p_open(b);}
+static int zopen(const char*n){return zfile(curZn,n);}
+static void loadZones(void){u32 h[4];nz=ng=0;curZn=0;if((hZ=p_open("ZONE.BIN"))<0)return;if(p_read(hZ,0,h,16)!=16||h[0]!=0x315A5243u||!h[1]||h[1]>ZMAX||h[2]>GMAX){p_close(hZ);hZ=-1;return;}
+  u32 a=h[1]*sizeof(ZR),b=h[2]*sizeof(GT);zr=p_alloc(a);gt=p_alloc(b+4);if(!zr||!gt||p_read(hZ,16,zr,a)!=(int)a||(b&&p_read(hZ,16+a,gt,b)!=(int)b)){p_close(hZ);hZ=-1;return;}nz=h[1];ng=h[2];}
+/* quante strade ha la zona z intorno al punto (0-255) */
+static int cover(int z,int x,int y){ZR*q=zr+z;int a=(x>>14)-q->cx,b=(y>>14)-q->cy;u8 v=0;if(a<0||b<0||a>=q->cw||b>=q->ch)return 0;p_read(hZ,q->cov+b*q->cw+a,&v,1);return v;}
+/* zona giusta per il punto; si resta su cur finche' copre almeno la meta' dell'altra */
+static int zoneBest(int x,int y,int cur){if(nz<2)return curZn;int bz=cur,bv=cover(cur,x,y)*2;for(int z=0;z<nz;z++)if(z!=cur){int v=cover(z,x,y);if(v>bv){bv=v;bz=z;}}return bz;}
+
 /* caricamento con avanzamento */
 void ui_splash(int pct,const char*msg);
 static void*rd(int h,u32 off,u32 n,int p0,int p1,const char*m){u8*d=p_alloc(n+8);if(!d)return 0;for(u32 o=0;o<n;){u32 k=n-o>131072?131072:n-o;if(p_read(h,off+o,d+o,k)!=(int)k){p_free(d);return 0;}o+=k;ui_splash(p0+(int)((i64)(p1-p0)*o/n),m);}return d;}
 static int load(void){u32 h[10];int f;haveMap=0;
-  ui_splash(3,"apro la mappa");if((f=p_open("META.BIN"))<0)return 0;struct{u32 mg,v;char d[16],r[32];int x,y,l,n,mode,ek;}mt;
+  ui_splash(3,"apro la mappa");if((f=zopen("META.BIN"))<0)return 0;struct{u32 mg,v;char d[16],r[32];int x,y,l,n,mode,ek;}mt;
   if(p_read(f,0,&mt,80)!=80||mt.mg!=0x31585243u||mt.v!=2||mt.n!=4201){p_close(f);return 0;}p_read(f,80,latT,sizeof latT);p_close(f);
   mcpy(mDate,mt.d,16);mcpy(mReg,mt.r,32);mDate[15]=mReg[31]=0;mX=mt.x;mY=mt.y;setMpu(mY);tollMode=mt.mode;endKm=mt.ek;
-  if((hT=p_open("TILES.BIN"))<0||(hG=p_open("GRAPH.BIN"))<0||(hN=p_open("NAMES.BIN"))<0||(hS=p_open("SEARCH.BIN"))<0)return 0;
+  if((hT=zopen("TILES.BIN"))<0||(hG=zopen("GRAPH.BIN"))<0||(hN=zopen("NAMES.BIN"))<0||(hS=zopen("SEARCH.BIN"))<0)return 0;
   p_read(hT,0,h,40);for(int i=0;i<4;i++){tn[i]=h[2+2*i];if(!tn[i])continue;if(!(tix[i]=rd(hT,h[3+2*i],tn[i]*12,6+i*4,10+i*4,"riquadri della mappa")))return 0;}
   p_read(hG,0,h,16);if(h[0]!=0x33475243u)return 0;cn_=h[1];Nn=h[2];Mm=h[3];cbody=16+cn_*16;if(!(cix=rd(hG,16,cn_*16,24,34,"strade locali")))return 0;
-  if((f=p_open("MAIN.BIN"))<0)return 0;p_read(f,0,h,16);if(h[0]!=0x324D5243u)return 0;oN=h[1];oM=h[2];u32 a=(oN+1)*4,b=oN*4,c=oN*8,d=oM*24,o=16;
+  if((f=zopen("MAIN.BIN"))<0)return 0;p_read(f,0,h,16);if(h[0]!=0x324D5243u)return 0;oN=h[1];oM=h[2];u32 a=(oN+1)*4,b=oN*4,c=oN*8,d=oM*24,o=16;
   if(!(ofst=rd(f,o,a,34,40,"rete stradale principale"))||!(ofull=rd(f,o+=a,b,40,44,"rete stradale principale"))||!(oxy=rd(f,o+=b,c,44,52,"rete stradale principale"))||!(oe=rd(f,o+=c,d,52,74,"svincoli e pedaggi"))||!(ounp=rd(f,o+=d,h[3],74,80,"svincoli e pedaggi")))return 0;p_close(f);
-  if((f=p_open("PLACES.BIN"))<0)return 0;p_read(f,0,h,8);npl=h[1];plc=npl?rd(f,8,npl*32,80,88,"citt\xE0 e paesi"):0;p_close(f);if(npl&&!plc)return 0;
-  if((f=p_open("POI.BIN"))>=0){p_read(f,0,h,8);npoi=h[1];poi=npoi?rd(f,8,npoi*12,88,95,"punti di interesse"):0;if(!poi)npoi=0;p_close(f);}
-  nta=0;if((f=p_open("TURN.BIN"))>=0){p_read(f,0,h,12);u32 k=h[1],q=h[2];if(k){ta=rd(f,12,k*16,95,96,"divieti di svolta");tto=ta?rd(f,12+k*16,q*4,95,96,"divieti di svolta"):0;if(ta&&tto)nta=k;}p_close(f);for(u32 i=0;i<nta;i++){u32 b=(ta[i].via*2654435761u)>>12;tbl[b>>3]|=1<<(b&7);}}
-  nsg=0;if((f=p_open("SIGNS.BIN"))>=0){p_read(f,0,h,8);if(h[1]&&(sg=rd(f,8,h[1]*12,96,97,"cartelli stradali")))nsg=h[1];p_close(f);}
-  if((f=p_open("CARTELLI.BIN"))>=0){p_read(f,0,h,8);if(h[0]==0x31585443u){stx=p_alloc(8+7*3072);if(stx&&p_read(f,0,stx,8+7*3072)!=8+7*3072){p_free(stx);stx=0;}}p_close(f);}
-  hA=p_open("ADDR.BIN");p_read(hS,0,h,12);sRec=h[1];sKey=h[2];haveMap=1;return 1;}
+  if((f=zopen("PLACES.BIN"))<0)return 0;p_read(f,0,h,8);npl=h[1];plc=npl?rd(f,8,npl*32,80,88,"citt\xE0 e paesi"):0;p_close(f);if(npl&&!plc)return 0;
+  if((f=zopen("POI.BIN"))>=0){p_read(f,0,h,8);npoi=h[1];poi=npoi?rd(f,8,npoi*12,88,95,"punti di interesse"):0;if(!poi)npoi=0;p_close(f);}
+  nta=0;if((f=zopen("TURN.BIN"))>=0){p_read(f,0,h,12);u32 k=h[1],q=h[2];if(k){ta=rd(f,12,k*16,95,96,"divieti di svolta");tto=ta?rd(f,12+k*16,q*4,95,96,"divieti di svolta"):0;if(ta&&tto)nta=k;}p_close(f);for(u32 i=0;i<nta;i++){u32 b=(ta[i].via*2654435761u)>>12;tbl[b>>3]|=1<<(b&7);}}
+  nsg=0;if((f=zopen("SIGNS.BIN"))>=0){p_read(f,0,h,8);if(h[1]&&(sg=rd(f,8,h[1]*12,96,97,"cartelli stradali")))nsg=h[1];p_close(f);}
+  if(!stx&&(f=p_open("CARTELLI.BIN"))>=0){p_read(f,0,h,8);if(h[0]==0x31585443u){stx=p_alloc(8+7*3072);if(stx&&p_read(f,0,stx,8+7*3072)!=8+7*3072){p_free(stx);stx=0;}}p_close(f);}
+  hA=zopen("ADDR.BIN");p_read(hS,0,h,12);sRec=h[1];sKey=h[2];haveMap=1;return 1;}
+static void fr_(void*pp){void**p=pp;if(*p)p_free(*p);*p=0;}
+static u8 topc[1024][9];static int xZ=-1,xS=-1,xA=-1;static u32 blkO=~0u; /* ricerca nelle altre zone */
+static void xClose(void){if(xS>=0)p_close(xS);if(xA>=0)p_close(xA);xS=xA=xZ=-1;}
+static void unload(void){haveMap=0;for(int i=0;i<4;i++){fr_(tix+i);tn[i]=0;}fr_(&cix);cn_=0;fr_(&ofst);fr_(&ofull);fr_(&oxy);fr_(&oe);fr_(&ounp);fr_(&plc);npl=0;fr_(&poi);npoi=0;fr_(&ta);fr_(&tto);nta=0;fr_(&sg);nsg=0;
+  for(int i=0;i<NS;i++)if(sl[i].d){p_free(sl[i].d);sl[i].d=0;}cacheB=0;mset(tbl,0,sizeof tbl);mset(topc,0,sizeof topc);mset(nc,0,sizeof nc);blkO=~0u;xClose();
+  int*h[5]={&hT,&hG,&hN,&hS,&hA};for(int i=0;i<5;i++){if(*h[i]>=0)p_close(*h[i]);*h[i]=-1;}}
+/* cambia la zona in memoria; se non riesce rimette quella di prima */
+static int zoneGo(int z){if(z==curZn&&haveMap)return 1;int o=curZn;zLd=z+1;unload();curZn=z;int ok=load();if(!ok){unload();curZn=o;load();}zLd=0;return ok;}
 
 /* ---------------------------------------------------------------- mappa */
 static const int UPP[]={5,8,12,18,27,40,64,100,160,260,420,700,1150,1900,3200,5400,9000};
@@ -234,7 +258,7 @@ typedef struct{int x,y;u32 d,t;}RP; typedef struct{u32 d,pt,nm;u8 ty,ex;}MV;
 enum{M_START,M_L,M_R,M_SL,M_SR,M_HL,M_HR,M_U,M_RB,M_EXR,M_EXL,M_KR,M_KL,M_MRG,M_END};
 #define RPM 60000
 #define MVM 500
-typedef struct{RP*p;int n;MV m[MVM];int nm;u32 len,tm,toll;int ok;char lab[14];int mwy,ztl;}Route;
+typedef struct{RP*p;int n;MV m[MVM];int nm;u32 len,tm,toll;int ok;char lab[14];int mwy,ztl,gz;u32 xt,xl,xc;}Route; /* gz: passaggio verso un'altra zona o -1; xt xl xc: tempo, metri e pedaggio che restano dopo */
 static Route R_[3];static int nR,selR;
 #define LB (1<<18)
 #define HB (1<<19)
@@ -298,7 +322,7 @@ static void emit(Cell*c,u32 k,u32 e,int fromSeg,int sx,int sy,int toSeg,int ex,i
   prvFrom=id;prvN=E->to;prvNm=E->nm;prvFl=fl;}
 static u32 pth[20000];
 static int route1(Route*r,Snap*S,Snap*D,int pr,int nt,int nm,int Rm){
-  prof=pr;noT=nt;noM=nm;DX=D->px;DY=D->py;full=0;nl=nh=0;mset(hsh,0,HB*4);r->ok=0;r->n=r->nm=0;r->len=r->tm=r->toll=0;r->mwy=r->ztl=0;tEnd=0;lastTl=lastLen=0;lastEnd=0;curZ=0;
+  prof=pr;noT=nt;noM=nm;DX=D->px;DY=D->py;full=0;nl=nh=0;mset(hsh,0,HB*4);r->ok=0;r->n=r->nm=0;r->len=r->tm=r->toll=0;r->mwy=r->ztl=0;r->gz=-1;r->xt=r->xl=r->xc=0;tEnd=0;lastTl=lastLen=0;lastEnd=0;curZ=0;
   int R=m2u(Rm),dd=dist(S->px,S->py,DX,DY),all=u2m(dd)<9000;
   Cell c,c2;u32 kv,ev,rk=0,re=0;int srev=revEdge(S,&c2,&kv,&ev);if(srev){rk=kv;re=ev;}
   if(!cell(S->ci,&c))return 0;GE*E=c.e+S->e;int L=imax(1,E->len),x,y;
@@ -341,12 +365,31 @@ static int route1(Route*r,Snap*S,Snap*D,int pr,int nt,int nm,int Rm){
     else{cell(cellOf(S->to),&c);int a=c.e[re].ng-1-S->seg,b=c.e[re].ng-1-D->seg;emit(&c,rk,re,imax(0,a),S->px,S->py,imax(0,b),D->px,D->py,S->done-D->done);}}
   addm(M_END,0,0);for(int i=0;i<r->n;i++)r->p[i].d>>=4;for(int i=0;i<r->nm;i++)r->m[i].d>>=4;
   r->ok=r->n>=2;return r->ok;}
+/* passaggio migliore per andare da un punto della zona in memoria a uno della zona zd. v: 1 senza pedaggi e autostrade.
+   Le tabelle danno tempo (4 s), strada (100 m) e pedaggio (10 centesimi) fra il quadro e ogni passaggio; si guardano i 9 quadri intorno */
+typedef struct{u32 t,l,c;}TV;static TV gv[GMAX];
+static int zRow(int z,int x,int y,int v,int in_,TV*o){ZR*q=zr+z;int n=in_?q->nI:q->nO,any=0;static u16 row[GMAX*3];for(int i=0;i<n;i++)o[i].t=~0u;if(!n)return 0;
+  for(int a=-1;a<2;a++)for(int b=-1;b<2;b++){int cx=(x>>16)-q->tx+a,cy=(y>>16)-q->ty+b;if(cx<0||cy<0||cx>=q->tw||cy>=q->th)continue;int k=cy*q->tw+cx,r[2];p_read(hZ,q->rep+k*8,r,8);if(!r[0])continue;int d=u2m(dist(x,y,r[0],r[1]));
+    p_read(hZ,(in_?q->E:q->S)+(u32)(v*q->tw*q->th+k)*n*6,row,n*6);for(int i=0;i<n;i++)if(row[3*i]!=65535){u32 t=row[3*i]+d*24/1000;if(t<o[i].t){o[i].t=t;o[i].l=row[3*i+1]+d*13/1000;o[i].c=row[3*i+2];any=1;}}}
+  return any;}
+/* il passaggio e' la fine di un arco preciso: cosi' non si confonde con la carreggiata opposta */
+static int gSnap(GT*g,Snap*s){Cell c;int ci=cellOf(g->f);if(!cell(ci,&c))return 0;u32 k=g->f-cix[ci].base,e;if(k>=c.nn||(e=g->e)<c.n[k].e||e>=eEnd(&c,k))return 0;GE*E=c.e+e;s->ci=ci;s->k=k;s->e=e;s->off=0;s->px=g->x;s->py=g->y;s->seg=imax(0,E->ng-1);s->done=s->len=E->len;s->from=g->f;s->to=E->to;return 1;}
+static int linkBest(int sx,int sy,int zd,int dx,int dy,int v,TV*rest){static TV w[GMAX];for(int g=0;g<ng;g++)gv[g].t=~0u;
+  if(!zRow(zd,dx,dy,v,1,w))return -1;for(int g=0;g<ng;g++)if(gt[g].b==zd)gv[g]=w[gt[g].ii];
+  for(int ch=1,p=0;ch&&p<nz;p++){ch=0;for(int z=0;z<nz;z++){ZR*q=zr+z;if(z==zd||z==curZn||!q->nI||!q->nO)continue;u32 n=(u32)q->nI*q->nO*6;u16*X=p_alloc(n);if(!X)continue;if(p_read(hZ,q->X+v*n,X,n)==(int)n)
+      for(int g=0;g<ng;g++)if(gt[g].b==z)for(int h=0;h<ng;h++)if(gt[h].a==z&&gv[h].t!=~0u&&gt[h].b!=gt[g].a){u16*e=X+3*(gt[g].ii*q->nO+gt[h].oi);if(e[0]!=65535&&e[0]+gv[h].t<gv[g].t){gv[g].t=e[0]+gv[h].t;gv[g].l=e[1]+gv[h].l;gv[g].c=e[2]+gv[h].c;ch=1;}}
+      p_free(X);}}
+  if(!zRow(curZn,sx,sy,v,0,w))return -1;int best=-1;u32 bt=~0u;for(int g=0;g<ng;g++)if(gt[g].a==curZn&&gv[g].t!=~0u&&w[gt[g].oi].t!=~0u){u32 t=w[gt[g].oi].t+gv[g].t;if(t<bt){bt=t;best=g;}}
+  if(best>=0)*rest=gv[best];return best;}
 static int plan(int sx,int sy,int head,int dx,int dy,int alt){ /* alt: calcola alternative */
-  Snap S,D;nR=0;setMpu(sy);if(!rtInit()||!nearest(sx,sy,m2u(1500),head,&S)||!nearest(dx,dy,m2u(1500),-1,&D))return 0;
+  Snap S,D;nR=0;setMpu(sy);if(!rtInit())return 0;int sn=nearest(sx,sy,m2u(1500),head,&S);
+  if(nz>1&&(!sn||S.off>m2u(80))){int z=zoneBest(sx,sy,curZn);if(z!=curZn){if(!zoneGo(z))return 0;setMpu(sy);sn=nearest(sx,sy,m2u(1500),head,&S);}}
+  if(!sn)return 0;int zd=zoneBest(dx,dy,curZn),far=zd!=curZn;if(!far&&!nearest(dx,dy,m2u(1500),-1,&D))return 0;
   static const char*const nm[3]={"VELOCE","NO PEDAGGIO","ECONOMICO"};
-  for(int i=0;i<(alt?3:1);i++){int pr=i==2?2:0,nt=cfgToll||i==1;if(i==1&&(cfgToll||!R_[0].toll))continue;Route*r=R_+nR;
+  for(int i=0;i<(alt?far?2:3:1);i++){int pr=i==2?2:0,nt=cfgToll||i==1,g=-1;TV w={0,0,0};if(i==1&&(cfgToll||(nR&&!(R_[0].toll+R_[0].xc))))continue;Route*r=R_+nR;
+    if(far){int v=nt||cfgMwy;g=linkBest(sx,sy,zd,dx,dy,v,&w);if(g<0&&v&&i!=1)g=linkBest(sx,sy,zd,dx,dy,0,&w);if(g<0||!gSnap(gt+g,&D))continue;}
     int ok=0;for(int q=0;q<3&&!ok;q++)ok=route1(r,&S,&D,pr,q==2?0:nt,q==2?0:cfgMwy,q==0?4000:q==1?15000:15000);
-    if(!ok)continue;scpy(r->lab,nm[i],14);int dup=0;for(int j=0;j<nR;j++)if(iabs((int)(R_[j].len-r->len))<60&&R_[j].toll==r->toll)dup=1;if(!dup)nR++;}
+    if(!ok)continue;r->gz=g;r->xt=w.t*40;r->xl=w.l*100;r->xc=w.c*100;scpy(r->lab,nm[i],14);int dup=0;for(int j=0;j<nR;j++)if(iabs((int)(R_[j].len+R_[j].xl-r->len-r->xl))<60&&R_[j].toll+R_[j].xc==r->toll+r->xc)dup=1;if(!dup)nR++;}
   selR=0;return nR;}
 
 /* ---------------------------------------------------------------- cartelli */
@@ -362,7 +405,7 @@ static int nextSign(int x,int y,int head,int navIdx,int maxm,int*dm){static cons
   return best;}
 
 /* ---------------------------------------------------------------- ricerca */
-typedef struct{int x,y;u8 ty;char n[48],c[62];int sc;u32 ao;int an;}Res;
+typedef struct{int x,y;u8 ty;char n[48],c[62];int sc;u32 ao;int an;u8 z,cv;}Res;
 #define RSZ 116 /* x,y,tipo,-,quanti civici,dove,nome 40,comune 28,indirizzo 32 */
 
 #define MR 24
@@ -372,46 +415,52 @@ static int up(int c){c&=255;if(c>='a'&&c<='z')return c-32;if((c>='A'&&c<='Z')||(
 static int hasTok(const char*s,const char*t,int n){int st=1;for(int i=0;s[i];i++){int c=up(s[i]);if(st&&c!=' '){int j=0;while(j<n&&s[i+j]&&up(s[i+j])==t[j])j++;if(j==n)return 1;}st=c==' ';}return 0;}
 static const char STOPW[]=" VIA VIALE PIAZZA PIAZZALE CORSO STRADA LARGO VICOLO DEL DELLA DELLE DEGLI DEI DI DA DE DAL E IL LA LO LE GLI AL ALLA IN CON SAN SANTA SANTO RAMO CALLE LOCALITA PROVINCIALE STATALE COMUNALE ";
 static int isStop(const char*t,int n){for(int i=0;STOPW[i];i++)if(STOPW[i]==' '){int j=0;while(j<n&&STOPW[i+1+j]==t[j])j++;if(j==n&&STOPW[i+1+j]==' ')return 1;}return 0;}
+static int sZ; /* zona in cui si cerca */
 static void addRes(u8*r,int sc){int x=*(int*)r,y=*(int*)(r+4);int i=nrw<MR?nrw++:MR-1;if(i==MR-1&&nrw==MR&&rw[i].sc<=sc&&rw[i].n[0])return;while(i>0&&rw[i-1].sc>sc){rw[i]=rw[i-1];i--;}
-  Res*q=rw+i;q->x=x;q->y=y;q->ty=r[8];q->sc=sc;q->an=*(u16*)(r+10);q->ao=*(u32*)(r+12);scpy(q->n,(char*)r+16,40);char b[70],*p=b;b[0]=0;if(r[84]){p=ps(p,(char*)r+84);if(r[56])p=ps(p,", ");}ps(p,(char*)r+56);scpy(q->c,b,62);}
+  Res*q=rw+i;q->x=x;q->y=y;q->ty=r[8];q->sc=sc;q->an=*(u16*)(r+10);q->ao=*(u32*)(r+12);q->z=(u8)sZ;q->cv=0;scpy(q->n,(char*)r+16,40);char b[70],*p=b;b[0]=0;if(r[84]){p=ps(p,(char*)r+84);if(r[56])p=ps(p,", ");}ps(p,(char*)r+56);scpy(q->c,b,62);}
 /* numero civico: posizione esatta se c'e', altrimenti il piu' vicino */
-static void civico(Res*q,const char*t){if(!q->an||hA<0)return;int v=0;const char*z=t;while(*z>='0'&&*z<='9')v=v*10+*z++-'0';static u8 b[16*64];int bd=1<<30,bx=0,by=0;char bn[10];bn[0]=0;
-  for(int i=0;i<q->an;i+=64){int m=imin(64,q->an-i);if(p_read(hA,8+(q->ao+i)*16,b,m*16)!=m*16)break;for(int k=0;k<m;k++){u8*e=b+16*k;int w=0;char*s=(char*)e+8;while(*s>='0'&&*s<='9')w=w*10+*s++-'0';int d=iabs(w-v)*4;const char*y=z;while(*s&&*y&&up(*s)==*y){s++;y++;}if(*s||*y)d+=1;if(d<bd){bd=d;bx=*(int*)e;by=*(int*)(e+4);char tt[9];mcpy(tt,e+8,8);tt[8]=0;scpy(bn,tt,9);}}if(!bd)break;}
+static void civico(Res*q,const char*t,int h){if(!q->an||h<0)return;int v=0;const char*z=t;while(*z>='0'&&*z<='9')v=v*10+*z++-'0';static u8 b[16*64];int bd=1<<30,bx=0,by=0;char bn[10];bn[0]=0;
+  for(int i=0;i<q->an;i+=64){int m=imin(64,q->an-i);if(p_read(h,8+(q->ao+i)*16,b,m*16)!=m*16)break;for(int k=0;k<m;k++){u8*e=b+16*k;int w=0;char*s=(char*)e+8;while(*s>='0'&&*s<='9')w=w*10+*s++-'0';int d=iabs(w-v)*4;const char*y=z;while(*s&&*y&&up(*s)==*y){s++;y++;}if(*s||*y)d+=1;if(d<bd){bd=d;bx=*(int*)e;by=*(int*)(e+4);char tt[9];mcpy(tt,e+8,8);tt[8]=0;scpy(bn,tt,9);}}if(!bd)break;}
   if(bd<1<<30){q->x=bx;q->y=by;int l=slen(q->n);if(l<38){q->n[l]=' ';scpy(q->n+l+1,bn,9);}}}
-static u8 blk[8000];static u32 blkO=~0u;
+static u8 blk[8000];
 static u8*recAt(u32 i){u32 o=12+sKey*12+i*RSZ;if(blkO==~0u||o<blkO||o+RSZ>blkO+8000){blkO=o>2320?o-2320:0;p_read(hS,blkO,blk,8000);}return blk+(o-blkO);}
 /* ricerca a piccoli passi: la tastiera resta pronta mentre la scheda, lenta, viene letta. sStart prepara, sStep fa un pezzo, sPub mostra */
 #define MI 3072
-static struct{int st,nt,b,n,cx,cy,k,ni,i0,ie,lim,num,ci;u32 a;int tl[6];char tk[6][24],nb[10];}ss;
+static struct{int st,nt,b,n,cx,cy,k,ni,i0,ie,lim,num,ci,zi,hs,ha;u32 a,sk;int tl[6];char tk[6][24],nb[10];}ss;
 static u32 ids[MI];
 static void sPub(void){nrs=nrw;mcpy(rs,rw,sizeof rs);}
 static void sNew(void){ss.st=0;nrw=0;mset(rw,0,sizeof rw);}
+/* apre l'indice della zona e ricomincia; 0 se manca */
+static int sZone(int z){if(z==curZn){ss.hs=hS;ss.ha=hA;ss.sk=sKey;}else{if(xZ!=z){xClose();u32 h[3];if((xS=zfile(z,"SEARCH.BIN"))<0)return 0;if(p_read(xS,0,h,12)!=12||h[0]!=0x31535243u){xClose();return 0;}xA=zfile(z,"ADDR.BIN");xZ=z;}u32 h[3];p_read(xS,0,h,12);ss.hs=xS;ss.ha=xA;ss.sk=h[2];}
+  sZ=z;ss.ni=ss.i0=ss.ie=ss.ci=ss.k=0;ss.st=1;return 1;}
+/* finita una zona mostra i risultati e passa alla prossima */
+static int sNext(void){ss.st=0;sPub();while(++ss.zi<nz)if(ss.zi!=curZn&&sZone(ss.zi))break;return 1;}
 static void sStart(const char*q,int cx,int cy){sNew();if(!haveMap){sPub();return;}ss.cx=cx;ss.cy=cy;int nt=0;
   for(int i=0;q[i]&&nt<6;){while(q[i]&&up(q[i])==' ')i++;int n=0;while(q[i]&&up(q[i])!=' '){if(n<23)ss.tk[nt][n++]=up(q[i]);i++;}if(n){ss.tk[nt][n]=0;ss.tl[nt++]=n;}}
   ss.nt=nt;int b=-1;for(int i=0;i<nt;i++)if(!isStop(ss.tk[i],ss.tl[i])&&(ss.tk[i][0]>'9'||nt==1)&&(b<0||ss.tl[i]>ss.tl[b]))b=i;
   if(b<0&&nt==1&&ss.tl[0]>=3)b=0;if(b<0||ss.tl[b]<2){sPub();return;}
-  ss.b=b;ss.n=imin(8,ss.tl[b]);ss.lim=MI;ss.ni=ss.i0=ss.ie=ss.ci=ss.k=0;
+  ss.b=b;ss.n=imin(8,ss.tl[b]);ss.lim=MI;ss.zi=-1;
   /* civico scritto nella ricerca */
   const char*t=0;ss.num=0;for(int i=0;q[i];i++)if(q[i]>='0'&&q[i]<='9'&&(!i||q[i-1]==' '))t=q+i;if(t){int n=0;while(t[n]&&t[n]!=' '&&n<8){ss.nb[n]=up(t[n]);n++;}ss.nb[n]=0;ss.num=n;}
-  ss.st=1;}
+  sZone(curZn);}
 static int kCmp(const u8*k){for(int i=0;i<ss.n;i++){int c=(int)k[i]-(u8)ss.tk[ss.b][i];if(c)return c;}return 0;}
 static void sRec_(u8*r){char*nm=(char*)r+16,*ct=(char*)r+56,*ad=(char*)r+84;int ok=1,inn=1;for(int j=0;j<ss.nt&&ok;j++){const char*t=ss.tk[j];int l=ss.tl[j],h=hasTok(nm,t,l);if(!h){if(r[8]==9&&t[0]<='9')continue;inn=0;ok=hasTok(ct,t,l)||hasTok(ad,t,l);}}
   if(!ok)return;int x=*(int*)r,y=*(int*)(r+4),ty=r[8];static const u8 tb[20]={0,4,9,24,22,26,40,30,30,18,30,34,24,28,26,30,24,24,30,32};int sc=tb[imin(ty,19)]*1000+imin(u2m(dist(x,y,ss.cx,ss.cy)),200000)/(ty<=1?16:ty==2?8:3); /* le citta' contano anche se lontane */
   int L=0;for(int j=0;j<ss.nt;j++)L+=ss.tl[j]+1;if(inn&&slen(nm)<=L)sc-=30000;for(int j=0;j<nrw;j++)if(rw[j].x==x&&rw[j].y==y)return;addRes(r,sc);}
 /* un pezzo di lavoro, al massimo una o due letture; restituisce 1 se ci sono risultati nuovi da mostrare */
-static int sStep(void){static u8 kb_[6144];static u8 top[1024][9];
+static int sStep(void){static u8 kb_[6144];
   switch(ss.st){
-  case 1:{/* ricerca binaria: i primi 10 livelli restano in memoria, l'ultimo tratto si legge in un colpo */u32 a=0,z=sKey,nd=1;while(z-a>512){u32 m=(a+z)/2;u8 k[12],*p=k;if(nd<1024){p=top[nd];if(!p[8]){p_read(hS,12+m*12,p,8);p[8]=1;}}else p_read(hS,12+m*12,k,8);nd*=2;if(kCmp(p)<0){a=m+1;nd++;}else z=m;}
-    int n=(int)(z-a);if(n){p_read(hS,12+a*12,kb_,n*12);int i=0;while(i<n&&kCmp(kb_+12*i)<0)i++;a+=i;}ss.a=a;ss.st=2;return 0;}
-  case 2:{int m=imin(ss.ni?512:256,imin((int)(sKey-ss.a),ss.lim-ss.ni)),i=0;if(m>0)p_read(hS,12+ss.a*12,kb_,m*12);for(;i<m&&!kCmp(kb_+12*i);i++)ids[ss.ni++]=*(u32*)(kb_+12*i+8);ss.a+=m;ss.k=i<m||m<=0||ss.ni>=ss.lim||ss.a>=sKey;
+  case 1:{/* ricerca binaria: i primi 10 livelli restano in memoria, l'ultimo tratto si legge in un colpo */u32 a=0,z=ss.sk,nd=1;while(z-a>512){u32 m=(a+z)/2;u8 k[12],*p=k;if(nd<1024&&sZ==curZn){p=topc[nd];if(!p[8]){p_read(ss.hs,12+m*12,p,8);p[8]=1;}}else p_read(ss.hs,12+m*12,k,8);nd*=2;if(kCmp(p)<0){a=m+1;nd++;}else z=m;}
+    int n=(int)(z-a);if(n){p_read(ss.hs,12+a*12,kb_,n*12);int i=0;while(i<n&&kCmp(kb_+12*i)<0)i++;a+=i;}ss.a=a;ss.st=2;return 0;}
+  case 2:{int m=imin(ss.ni?512:256,imin((int)(ss.sk-ss.a),ss.lim-ss.ni)),i=0;if(m>0)p_read(ss.hs,12+ss.a*12,kb_,m*12);for(;i<m&&!kCmp(kb_+12*i);i++)ids[ss.ni++]=*(u32*)(kb_+12*i+8);ss.a+=m;ss.k=i<m||m<=0||ss.ni>=ss.lim||ss.a>=ss.sk;
     if(ss.i0&&!ss.k)return 0;/* legge i record in ordine di posizione: molte meno letture */
     for(int g=(ss.ni-ss.i0)/2;g>0;g/=2)for(int p=ss.i0+g;p<ss.ni;p++){u32 v=ids[p];int q=p;while(q-g>=ss.i0&&ids[q-g]>v){ids[q]=ids[q-g];q-=g;}ids[q]=v;}ss.ie=ss.ni;ss.st=3;return 0;}
-  case 3:{if(ss.i0<ss.ie){int i=ss.i0,e=i;while(e+1<ss.ie&&(ids[e+1]-ids[i]+1)*RSZ<=sizeof blk)e++;blkO=~0u;p_read(hS,12+sKey*12+ids[i]*RSZ,blk,(ids[e]-ids[i]+1)*RSZ);for(int j=i;j<=e;j++)if(j==i||ids[j]!=ids[j-1])sRec_(blk+(ids[j]-ids[i])*RSZ);ss.i0=e+1;return 0;}
-    if(ss.k){ss.st=ss.num?4:0;if(!ss.num){sPub();return 1;}return 0;}ss.st=2;if(!ss.num&&nrw&&ss.ie<=256){sPub();return 1;}return 0;}
-  case 4:{if(ss.ci<nrw){Res*r=rw+ss.ci++;if(r->ty==9&&!hasTok(r->n,ss.nb,ss.num))civico(r,ss.nb);return 0;}ss.st=0;sPub();return 1;}}
+  case 3:{if(ss.i0<ss.ie){int i=ss.i0,e=i;while(e+1<ss.ie&&(ids[e+1]-ids[i]+1)*RSZ<=sizeof blk)e++;blkO=~0u;p_read(ss.hs,12+ss.sk*12+ids[i]*RSZ,blk,(ids[e]-ids[i]+1)*RSZ);for(int j=i;j<=e;j++)if(j==i||ids[j]!=ids[j-1])sRec_(blk+(ids[j]-ids[i])*RSZ);ss.i0=e+1;return 0;}
+    if(ss.k){if(!ss.num)return sNext();ss.st=4;return 0;}ss.st=2;if(!ss.num&&nrw&&ss.ie<=256&&ss.zi<0){sPub();return 1;}return 0;}
+  case 4:{if(ss.ci<nrw){Res*r=rw+ss.ci++;if(r->z==sZ&&!r->cv){r->cv=1;if(r->ty==9&&!hasTok(r->n,ss.nb,ss.num))civico(r,ss.nb,ss.ha);}return 0;}return sNext();}}
   return 0;}
 static int sRun(u32 ms){int r=0;u32 t=p_ms();while(ss.st){r|=sStep();if(p_ms()-t>=ms)break;}return r;}
 static void search(const char*q,int cx,int cy){sStart(q,cx,cy);while(ss.st)sStep();}
-static void nearPoi(int ty,int cx,int cy){sNew();static u32 id[MR];static int ds[MR];int n=0;
+static void nearPoi(int ty,int cx,int cy){sNew();sZ=curZn;static u32 id[MR];static int ds[MR];int n=0;
   for(u32 i=0;i<npoi;i++){if((int)(poi[i].r>>24)!=ty)continue;int d=dist(poi[i].x,poi[i].y,cx,cy);if(n==12&&d>=ds[11])continue;int j=n<12?n++:11;while(j>0&&ds[j-1]>d){ds[j]=ds[j-1];id[j]=id[j-1];j--;}ds[j]=d;id[j]=poi[i].r&0xFFFFFF;}
   for(int i=0;i<n;i++){u8*r=recAt(id[i]);addRes(r,ds[i]);}sPub();}

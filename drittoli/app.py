@@ -2,7 +2,7 @@
 La finestra mostra una pagina servita solo su questo computer (127.0.0.1)."""
 import os, re, sys, json, time, struct, threading, subprocess, shutil, hashlib, urllib.request, secrets, string, ssl, webbrowser, email.utils, filecmp, plistlib
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from . import __version__, mappe
+from . import __version__, legami, mappe
 QUI = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
 MAC = sys.platform == 'darwin'
 
@@ -44,7 +44,7 @@ JOB = {}; STATO = {'msg': '', 'err': '', 'auto': True}; CFG = os.path.join(CASA,
 try: STATO['auto'] = json.load(open(CFG)).get('auto', True)
 except Exception: pass
 
-FORMATO = 2                               # cambia quando cambiano i file mappa
+FORMATO = 3                               # cambia quando cambiano i file mappa
 URL_PED = 'https://raw.githubusercontent.com/benbishop028-arch/Horizon-Maps/main/app/src/main/assets/tolls-it.json'
 F_PED = os.path.join(CASA, 'pedaggi.json')
 VIGNETTA = {'austria','switzerland','slovenia','czech-republic','slovakia','hungary','romania','bulgaria','moldova'}
@@ -114,9 +114,14 @@ def navigatore():
         except OSError: pass
     return None
 
+def cart(i): return i if len(i) <= 20 else i[:15] + '-' + hashlib.md5(i.encode()).hexdigest()[:4]     # nome della cartella sulla scheda
 def sul_nav(d):
-    try: return json.load(open(os.path.join(d, 'CRLAB', 'info.json'), encoding='utf-8'))
-    except Exception: return None
+    """Zone sulla scheda: {id: info}. La chiave '' e' la mappa unica dei primi programmi, tenuta direttamente in CRLAB."""
+    r = {}; b = os.path.join(d, 'CRLAB', 'Z')
+    for p in ([os.path.join(b, x) for x in sorted(os.listdir(b))] if os.path.isdir(b) else []) + [os.path.join(d, 'CRLAB')]:
+        try: q = json.load(open(os.path.join(p, 'info.json'), encoding='utf-8')); r['' if p.endswith('CRLAB') else q['id']] = q
+        except Exception: pass
+    return r
 
 def remoto(url):
     r = urllib.request.urlopen(urllib.request.Request(url, headers=UA, method='HEAD'), timeout=30)
@@ -226,20 +231,54 @@ def voci(d):
             x, y = os.path.join(s, l, f), os.path.join(d, 'CRLAB', 'VOCI', l, f)
             if not os.path.exists(y) or os.path.getsize(y) != os.path.getsize(x): os.makedirs(os.path.dirname(y), exist_ok=True); shutil.copyfile(x, y)
 
-def installa(i):
-    j = JOB[i]; d = navigatore()
+def togli(p):
+    for f in ['META.BIN', 'info.json'] + FILES:                # prima META: senza, l'app sa che la mappa non e' completa
+        q = os.path.join(p, f)
+        if os.path.exists(q): os.remove(q)
+
+def lega(ids, d, j):
+    """Collega le zone e restituisce il file ZONE.BIN pronto; se le zone non sono cambiate usa quello gia' fatto."""
+    z = []
+    for i in ids:
+        p = os.path.join(MAPPE, i)
+        if not info(i): p = os.path.join(d, 'CRLAB', 'Z', cart(i))
+        q = json.load(open(os.path.join(p, 'info.json'), encoding='utf-8')); z.append((i, p, q))
+    k = hashlib.md5(json.dumps([1, [[i, q.get('lm'), q.get('ped'), q.get('byte')] for i, _, q in z]]).encode()).hexdigest()[:16]; c = os.path.join(CASA, 'legami'); os.makedirs(c, exist_ok=True); f = os.path.join(c, k + '.bin')
+    if not os.path.exists(f):
+        for x in os.listdir(c): os.remove(os.path.join(c, x))
+        j.update(fase='converto', pct=0, msg=M('lego')); legami.scrivi([(cart(i), Z[i]['nome'] if i in Z else q['nome'], p) for i, p, q in z], f, lambda p: j.update(pct=p))
+    return f
+
+def installa(ids):
+    """Mette sulla scheda esattamente queste zone: copia quelle nuove o cambiate, toglie le altre, le collega fra loro."""
+    j = JOB['nav']; d = navigatore(); ids = sorted(set(ids))
     if not d: raise Err('no_nav')
-    src = os.path.join(MAPPE, i); dst = os.path.join(d, 'CRLAB'); os.makedirs(dst, exist_ok=True)
-    tot = sum(os.path.getsize(os.path.join(src, f)) for f in FILES); vecchi = sum(os.path.getsize(os.path.join(dst, f)) for f in FILES if os.path.exists(os.path.join(dst, f)))
-    lib = shutil.disk_usage(d).free + vecchi
-    if lib < tot + 9_000_000: raise Err('spazio_sd', '%.0f' % (tot/1e6), '%.0f' % (lib/1e6))
-    for f in ['META.BIN', 'info.json'] + FILES:                # senza META l'app sa che la mappa non e' completa
-        p = os.path.join(dst, f)
-        if os.path.exists(p): os.remove(p)
+    if len(ids) > 16: raise Err('troppe')
+    dst = os.path.join(d, 'CRLAB'); os.makedirs(os.path.join(dst, 'Z'), exist_ok=True); su = sul_nav(d); vuota = lambda q: {k: q.get(k) for k in ('lm', 'v', 'ped', 'byte')}
+    for i in ids:
+        if not info(i) and su.get(i, {}).get('v') != FORMATO: raise Err('manca', i)      # mappa di un formato vecchio o non scaricata: non si tocca la scheda
+    if not ids: raise Err('nessuna')
+    nuove = [i for i in ids if info(i) and (i not in su or vuota(su[i]) != vuota(info(i)))]; via = [i for i in su if i and i not in ids]
+    peso = lambda p: sum(os.path.getsize(os.path.join(p, f)) for f in FILES if os.path.exists(os.path.join(p, f)))
+    dove = lambda i: os.path.join(dst, 'Z', cart(i)); lego = lega(ids, d, j)
+    tot = sum(peso(os.path.join(MAPPE, i)) for i in nuove); lib = shutil.disk_usage(d).free + peso(dst) + sum(peso(dove(i)) for i in via + [i for i in nuove if os.path.isdir(dove(i))])
+    if lib < tot + 12_000_000: raise Err('spazio_sd', '%.0f' % (tot/1e6), '%.0f' % (lib/1e6))
+    zb = os.path.join(dst, 'ZONE.BIN')
+    if via or any(i in su for i in nuove):
+        if os.path.exists(zb): os.remove(zb)
+    togli(dst)                                                 # mappa unica dei primi programmi
+    for i in via:
+        togli(dove(i))
+        try: os.rmdir(dove(i))
+        except OSError: pass
     b = 0
-    for f in FILES: b = copia(os.path.join(src, f), os.path.join(dst, f), j, b, tot)
-    app_su_sd(d); voci(d); cartelli(d); shutil.copyfile(os.path.join(src, 'info.json'), os.path.join(dst, 'info.json')); scrivi_ora(d)
-    j.update(fase='fatto', pct=100, msg=M('nav_ok', i)); STATO['msg'] = M('nav_ok', i)
+    for i in nuove:
+        os.makedirs(dove(i), exist_ok=True); togli(dove(i))
+        for f in FILES: b = copia(os.path.join(MAPPE, i, f), os.path.join(dove(i), f), j, b, tot)
+        shutil.copyfile(os.path.join(MAPPE, i, 'info.json'), os.path.join(dove(i), 'info.json'))
+    shutil.copyfile(lego, zb + '.tmp'); os.replace(zb + '.tmp', zb)
+    app_su_sd(d); voci(d); cartelli(d); scrivi_ora(d)
+    j.update(fase='fatto', pct=100, msg=M('nav_ok')); STATO['msg'] = M('nav_ok')
 
 def lavoratore():
     while True:
@@ -247,14 +286,15 @@ def lavoratore():
         with lock: c = coda.pop(0) if coda else None
         if not c: continue
         cmd, i = c; ferma.clear(); STATO['err'] = STATO['msg'] = ''
-        try: {'scarica': scarica, 'installa': installa}[cmd](i)
+        try: scarica(i) if cmd == 'scarica' else installa(i)
         except Exception as e:
-            v = e.v if isinstance(e, Err) else M('testo', str(e)); JOB[i].update(fase='errore', msg=v); STATO['err'] = v
+            v = e.v if isinstance(e, Err) else M('testo', str(e)); JOB[i if cmd == 'scarica' else 'nav'].update(fase='errore', msg=v); STATO['err'] = v
 
 def accoda(cmd, i):
     with lock:
-        if any(x == (cmd, i) for x in coda) or JOB.get(i, {}).get('fase') in ('attesa', 'scarico', 'converto', 'copio'): return
-        JOB[i] = dict(fase='attesa', pct=0, msg=M('testo', '')); coda.append((cmd, i))
+        k = i if cmd == 'scarica' else 'nav'
+        if any(x == (cmd, i) for x in coda) or JOB.get(k, {}).get('fase') in ('attesa', 'scarico', 'converto', 'copio'): return
+        JOB[k] = dict(fase='attesa', pct=0, msg=M('testo', '')); coda.append((cmd, i))
 
 def guardiano(apri):
     """Quando il navigatore viene collegato controlla se esiste una mappa piu' nuova."""
@@ -268,12 +308,15 @@ def guardiano(apri):
                 scrivi_ora(d)
                 try: app_su_sd(d)              # app del navigatore sempre alla versione di questo programma
                 except OSError as e: STATO['err'] = M('testo', str(e))
-            if s and s.get('id') in Z and STATO['auto']:
+            tutte = sorted({q.get('id') for q in s.values()} & set(Z))
+            if tutte and STATO['auto']:
                 try:
-                    if s.get('v') != FORMATO or remoto(Z[s['id']]['url'])[1] != s.get('lm') or (not modo(s['id']) and pedaggi() != s.get('ped')):
-                        STATO['msg'] = M('nuova', s['id']); accoda('scarica', s['id'])
-                        while JOB[s['id']]['fase'] not in ('fatto', 'errore'): time.sleep(1)
-                        if JOB[s['id']]['fase'] == 'fatto' and navigatore(): accoda('installa', s['id'])
+                    vecchie = [q['id'] for q in s.values() if q.get('id') in Z and (q.get('v') != FORMATO or remoto(Z[q['id']]['url'])[1] != q.get('lm') or (not modo(q['id']) and pedaggi() != q.get('ped')))]
+                    if vecchie:
+                        STATO['msg'] = M('nuova', vecchie[0])
+                        for i in vecchie: accoda('scarica', i)
+                        while any(JOB[i]['fase'] not in ('fatto', 'errore') for i in vecchie): time.sleep(1)
+                        if all(JOB[i]['fase'] == 'fatto' for i in vecchie) and navigatore(): accoda('installa', tutte)
                     else: STATO['msg'] = M('recente')
                 except Exception as e: STATO['err'] = M('no_agg', str(e))
         prima = d; time.sleep(2)
@@ -294,7 +337,7 @@ def avvio_cambia():
 def stato():
     d = navigatore(); a = avvio_file()
     r = [dict(id=z['id'], su=z['su'], nome=z['nome'], en=z['en'], byte=z['byte'], figli=z['figli'], grande=z['byte'] > MAX, job=JOB.get(z['id']), pronta=(info(z['id']) or {}).get('data') if os.path.isdir(os.path.join(MAPPE, z['id'])) else None) for z in Z.values()]
-    return dict(zone=r, cont=CONT, nav=d, mappa=sul_nav(d) if d else None, msg=STATO['msg'], err=STATO['err'], auto=STATO['auto'], avvio=None if not a else os.path.exists(a))
+    return dict(zone=r, cont=CONT, nav=d, mappe=[dict(id=q.get('id'), nome=q.get('nome'), data=q.get('data')) for q in sul_nav(d).values()] if d else [], lav=JOB.get('nav'), msg=STATO['msg'], err=STATO['err'], auto=STATO['auto'], avvio=None if not a else os.path.exists(a))
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -311,11 +354,11 @@ class H(BaseHTTPRequestHandler):
         if not self.ok() or self.headers.get('X-Token') != TOKEN: return self.out(b'{}', c=403)
         q = json.loads(self.rfile.read(min(4096, int(self.headers.get('Content-Length') or 0))) or b'{}'); c, i = q.get('cmd'), q.get('id')
         if c == 'scarica' and i in Z and Z[i]['byte'] <= MAX: accoda(c, i)
-        elif c == 'installa' and i in Z and info(i): accoda(c, i)
+        elif c == 'installa' and isinstance(i, list) and all(isinstance(x, str) and x in Z for x in i): accoda(c, sorted(set(i)))
         elif c == 'annulla':
             ferma.set()
             with lock:
-                for _, k in coda: JOB[k].update(fase='errore', msg=M('annullato'))
+                for c_, k in coda: JOB[k if c_ == 'scarica' else 'nav'].update(fase='errore', msg=M('annullato'))
                 coda.clear()
         elif c == 'auto': STATO['auto'] = not STATO['auto']; json.dump({'auto': STATO['auto']}, open(CFG, 'w'))
         elif c == 'avvio': avvio_cambia()

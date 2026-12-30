@@ -1,5 +1,5 @@
 #define NOME "DrittoLi"
-#define VERS "4.3.1"
+#define VERS "4.4"
 static int vSay(const char*a,const char*b,const char*c,const char*d);
 int p_say(const char*const*f,int n);u32 p_utc(void); void p_setutc(u32 t);
 /* riquadro in stile Live Recording Editor: angoli stretti e bordo sottile */
@@ -90,7 +90,9 @@ static void clkInit(void){u32 n=p_utc();mset(&ora,0,sizeof ora);p_load("ORA.BIN"
   u32 last=cf.seen>cf.lastT?cf.seen:cf.lastT;if(ora.mg&&ora.ts>cf.seen){cf.seen=ora.ts;if(n<ora.ts)p_setutc(ora.ts);clkOk=2;}else if(n>=1798000000u&&n>=last)clkOk=2;else if(last){p_setutc(last);clkOk=1;}}
 
 /* ---- caricamento ---- */
-void ui_splash(int pct,const char*msg){static u32 last;static int lp=-1;u32 t=p_ms();if(scr!=S_SPLASH)return;if(pct<100&&pct==lp&&t-last<60)return;if(pct<100&&t-last<40)return;last=t;lp=pct;
+void ui_splash(int pct,const char*msg){static u32 last;static int lp=-1;u32 t=p_ms();
+  if(scr!=S_SPLASH){if(!zLd||(t-last<150&&pct<97))return;last=t;clT=0;clB=SH;pan(50,88,220,64,8,PANEL);textc(&FS,50,220,98,_("CAMBIO ZONA"),MUT);textc(&FM,50,220,112,zr[zLd-1].nm,ACC);rrect(66,134,188,10,2,G_(100));rrect(67,135,186,8,1,BG);rect(69,137,182*pct/100,4,ACC);p_present();return;}
+  if(pct<100&&pct==lp&&t-last<60)return;if(pct<100&&t-last<40)return;last=t;lp=pct;
   clT=0;clB=SH;rect(0,0,SW,SH,BG);rect(0,0,SW,30,PANEL);rect(0,29,SW,1,LINE_);logo(17,15,10,0);texts(&FM,34,7,NOME,ACC,2);textr(&FS,312,9,"CrossRoad LAB " VERS,MUT);
   logo(160,74,30,(int)(t/9));
   texts(&FL,(SW-(slen(NOME)*13))/2,112,NOME,ACC,1);
@@ -104,10 +106,15 @@ static void busy(void){ui_routing(0);}
 static void addRecent(void){Fav f;f.x=tX;f.y=tY;scpy(f.n,tN,48);scpy(f.c,tC,62);int j=0;for(int i=0;i<cf.nrec;i++)if(!(iabs(cf.rec[i].x-tX)<200&&iabs(cf.rec[i].y-tY)<200))cf.rec[j++]=cf.rec[i];if(j>7)j=7;for(int i=j;i>0;i--)cf.rec[i]=cf.rec[i-1];cf.rec[0]=f;cf.nrec=j+1;}
 static void fitRoutes(void){int a=1<<30,b=1<<30,c=0,d=0;for(int r=0;r<nR;r++)for(int i=0;i<R_[r].n;i+=8){RP*p=R_[r].p+i;a=imin(a,p->x);b=imin(b,p->y);c=imax(c,p->x);d=imax(d,p->y);}
   a=imin(a,tX);b=imin(b,tY);c=imax(c,tX);d=imax(d,tY);int z=0;while(z<NZ-1&&((c-a)/UPP[z]>SW-50||(d-b)/UPP[z]>58))z++;view((a+c)/2,(b+d)/2,z,0,160,78);}
-static void goPrev(int x,int y,const char*n,const char*c){tX=x;tY=y;scpy(tN,n,48);scpy(tC,c,62);busy();if(!plan(dX,dY,gKmh>8?gHead:-1,x,y,1)){say("Nessun percorso trovato");scr=S_MAP;return;}addRecent();saveCf();scr=S_PREV;fitRoutes();if(R_[0].ztl)say("Il percorso entra in una ZTL");dirty=1;}
-static void startNav(void){navOn=1;nIdx=0;nAlong=0;nOff=nLost=0;nMv=1;nBeep=0;arrived=0;simD=0;scr=S_MAP;follow=1;nMs=p_ms();if(selR){Route t=R_[0];R_[0]=R_[selR];R_[selR]=t;selR=0;}dirty=1;}
-static void stopNav(void){navOn=0;follow=1;dirty=1;}
-static void reroute(void){vSay("calvoice",0,0,0);char l[14];scpy(l,R_[0].lab,14);int nt=cfgToll;if(l[0]=='N')cfgToll=1;busy();if(plan(dX,dY,gKmh>8?gHead:-1,tX,tY,0)){startNav();say("Percorso ricalcolato");}else{nLost=0;say("Ricalcolo non riuscito");}cfgToll=nt;}
+static int nCross,rsm;static u32 rsmT; /* cambio zona durante la guida; tentativi dopo un ricalcolo fallito */
+static void goPrev(int x,int y,const char*n,const char*c){tX=x;tY=y;scpy(tN,n,48);scpy(tC,c,62);busy();if(!plan(dX,dY,gKmh>8?gHead:-1,x,y,1)){say("Nessun percorso trovato");scr=S_MAP;return;}addRecent();saveCf();scr=S_PREV;fitRoutes();if(R_[0].ztl)say("Il percorso entra in una ZTL");rsm=0;dirty=1;}
+static void startNav(void){navOn=1;nIdx=0;nAlong=0;nOff=nLost=0;nMv=1;nBeep=0;arrived=0;simD=0;nCross=rsm=0;scr=S_MAP;follow=1;nMs=p_ms();if(selR){Route t=R_[0];R_[0]=R_[selR];R_[selR]=t;selR=0;}dirty=1;}
+static void stopNav(void){navOn=0;rsm=nCross=0;follow=1;dirty=1;}
+/* z<0: ricalcolo; altrimenti entra nella zona z e prosegue verso la stessa destinazione */
+static void replan(int z){static int np;if(z<0&&!rsm)vSay("calvoice",0,0,0);if(!rsm)np=R_[0].lab[0]=='N';int nt=cfgToll,ok=1;if(np)cfgToll=1;if(z>=0)ok=zoneGo(z);else busy();
+  if(ok&&plan(gX,gY,gKmh>8?gHead:-1,tX,tY,0)){int s=cfgSim;startNav();cfgSim=s;if(np)scpy(R_[0].lab,"NO PEDAGGIO",14);if(z<0)say("Percorso ricalcolato");else say(zr[curZn].nm);}
+  else{/* si riprova piu' avanti: magari la strada non c'era ancora */int k=rsm;navOn=0;nLost=nCross=0;scr=S_MAP;follow=1;if(z<0&&k<1)say("Ricalcolo non riuscito");rsm=k+1;rsmT=p_ms();if(rsm>12)rsm=0;dirty=1;}cfgToll=nt;}
+static void reroute(void){replan(-1);}
 /* ---- voce ---- */
 static const char*vMan(int ty,int ex){static const char*const x[]={"turn_exit_01","turn_exit_02","turn_exit_03","turn_exit_04","turn_exit_05","turn_exit_06","turn_exit_07","turn_exit_08","turn_exit_09","turn_exit_10","turn_exit_11","turn_exit_12"};
   switch(ty){case M_L:case M_HL:return "voice_left";case M_R:case M_HR:return "voice_right";case M_SL:return "voice_keepleftfront_s";case M_SR:return "voice_keeprightfront_s";case M_KL:return "voice_fork_left";case M_KR:return "voice_fork_right";case M_EXL:return "voice_takeleft";case M_EXR:return "voice_takeright";case M_U:return "voice_uturn";case M_RB:return x[imax(1,imin(12,ex))-1];case M_END:return "voice_end_near";case M_MRG:return "voice_continue_go_straight_s";}return 0;}
@@ -117,7 +124,7 @@ static int vTurn(int dist){static const char*const L[]={"turn_len_2km","turn_len
   if(nMv+1<r->nm-1&&r->m[nMv+1].d-m->d<140)n=vMan(r->m[nMv+1].ty,r->m[nMv+1].ex);return vSay(dist<0?0:L[dist],a,n?"voice_then":0,n);}
 static void vGuide(int dm){static const int D[]={2000,1000,500,300,200,100};static int lastMv=-1,said;Route*r=R_;if(nMv>=r->nm)return;if(nMv!=lastMv||nBeep==0){if(nMv!=lastMv)said=0;lastMv=nMv;if(!nBeep){nBeep=1;said=0;if(dm>2600){vSay("voice_straight_same",0,0,0);}}}
   MV*m=r->m+nMv;if(m->ty==M_MRG)return;int fast=gKmh>85,mid=gKmh>55;static const u8 pl[3][3]={{3,5,255},{2,4,255},{0,2,255}};const u8*p=pl[fast?2:mid?1:0];
-  int now=imax(28,gKmh*(fast?10:7)/10);if(m->ty==M_END){if(dm<350&&dm>60&&!(said&8)){said|=8;vSay("voice_end_near",0,0,0);}return;}
+  int now=imax(28,gKmh*(fast?10:7)/10);if(m->ty==M_END&&r->gz>=0)return;if(m->ty==M_END){if(dm<350&&dm>60&&!(said&8)){said|=8;vSay("voice_end_near",0,0,0);}return;}
   if(dm<=now){if(!(said&4)){said|=7;if(!vTurn(-1)&&cfgBeep)p_beep(1);}return;}
   for(int k=1;k>=0;k--){int q=D[p[k]];if(dm<=q&&!(said&(1<<k))){said|=(1<<(k+1))-1;/* distanza piu' vicina al vero */int b=0;for(int i=1;i<6;i++)if(iabs(D[i]-dm)<iabs(D[b]-dm))b=i;if(dm<now+gKmh)return;if(!vTurn(b)&&cfgBeep)p_beep(0);return;}}}
 /* avanzamento lungo il percorso */
@@ -128,7 +135,8 @@ static void track(int x,int y){Route*r=R_;RP*p=r->p;int bd=1<<30,bi=0,bx=x,by=y;
   else nOff=nOff+1;
   while(nMv<r->nm-1&&r->m[nMv].d<=nAlong+4){nMv++;nBeep=0;}
   vGuide((int)(r->m[nMv].d-nAlong));
-  if(r->p[r->n-1].d<=nAlong+25&&!arrived){arrived=1;gKmh=0;say("Sei arrivato!");if(!vSay("voice_reach_destination",0,0,0)&&cfgBeep)p_beep(1);}
+  if(r->gz>=0){GT*g=gt+r->gz;int rem=(int)(r->p[r->n-1].d-nAlong);if(rem<=imax(60,imin(900,g->back-60)))nCross=1;}
+  else if(r->p[r->n-1].d<=nAlong+25&&!arrived){arrived=1;gKmh=0;say("Sei arrivato!");if(!vSay("voice_reach_destination",0,0,0)&&cfgBeep)p_beep(1);}
   if(nOff>=5){nOff=0;if(cfgAuto)nLost=1;else say("Fuori percorso");}}
 static void onPos(void){if(navOn&&!arrived)track(gX,gY);else if(!navOn&&gKmh>6&&haveMap){Snap s;if(nearest(gX,gY,m2u(28),gHead,&s)){gX=s.px;gY=s.py;Cell c;curLim=cell(s.ci,&c)?c.e[s.e].ms:0;}else curLim=0;}
   if(navOn){curLim=arrived?0:(int)RL(R_[0].p[nIdx]);}else if(!haveMap)curLim=0;
@@ -171,13 +179,13 @@ static void drMap(void){Route*r=R_;clT=0;clB=SH;int top=navOn?52:0,bot=navOn?34:
     prj(tX,tY,a);if(a[0]>0&&a[0]<SW*16&&a[1]>0&&a[1]<SH*16)icPin(a[0]/16,a[1]/16,RED);}
   if(gSeen||navOn){int a[2];prj(dX,dY,a);if(a[0]>-500&&a[0]<5600&&a[1]>-500&&a[1]<4400)arrow(a[0]/16,a[1]/16,(dH-vrot+256)&1023,gFix||(navOn&&cfgSim)?ACC:MUT);}
   clT=0;clB=SH;char b[160],*p;
-  if(navOn){MV*m=r->m+imin(nMv,r->nm-1);int dm=(int)(m->d-nAlong);rect(0,0,SW,52,PANEL);rect(0,51,SW,1,LINE_);icMan(m->ty,27,26,17,ACC,m->ex);
-    fdist(b,imax(0,dm));text(&FL,56,3,b,TXT);char s[62];nameOf(m->nm,s,62);if(m->ty==M_END)scpy(s,tN,40);if(!s[0])scpy(s,_(m->ty==M_RB?"rotonda":"prosegui"),62);textn(&FM,56,29,258,s,MUT);
+  if(navOn){MV*m=r->m+imin(nMv,r->nm-1);int dm=(int)(m->d-nAlong);rect(0,0,SW,52,PANEL);rect(0,51,SW,1,LINE_);icMan(m->ty==M_END&&r->gz>=0?M_MRG:m->ty,27,26,17,ACC,m->ex);
+    fdist(b,imax(0,dm));text(&FL,56,3,b,TXT);char s[62];nameOf(m->nm,s,62);if(m->ty==M_END)scpy(s,r->gz>=0?zr[gt[r->gz].b].nm:tN,40);if(!s[0])scpy(s,_(m->ty==M_RB?"rotonda":"prosegui"),62);textn(&FM,56,29,258,s,MUT);
     if(nMv+1<r->nm&&(int)(r->m[nMv+1].d-m->d)<250&&m->ty!=M_END){textr(&FS,276,8,_("poi"),MUT);icMan(r->m[nMv+1].ty,290,15,9,MUT,1);}
-    rect(0,SH-34,SW,34,PANEL);rect(0,SH-34,SW,1,LINE_);u32 rem=r->p[r->n-1].d>nAlong?r->p[r->n-1].d-nAlong:0;u32 tt=r->p[imin(nIdx,r->n-1)].t&0xFFFFFF;int rs_=(int)(r->tm>tt?r->tm-tt:0)/10;
+    rect(0,SH-34,SW,34,PANEL);rect(0,SH-34,SW,1,LINE_);u32 rem=r->p[r->n-1].d>nAlong?r->p[r->n-1].d-nAlong:0;u32 tt=r->p[imin(nIdx,r->n-1)].t&0xFFFFFF;int rs_=(int)((r->tm>tt?r->tm-tt:0)+r->xt)/10;rem+=r->xl;
     ftime(b,rs_);text(&FM,8,SH-26,b,GRN);fdist(b,(int)rem);text(&FM,88,SH-26,b,TXT);int lm=locMin();if(lm>=0){lm=(lm+(rs_+30)/60)%1440;p=p2(b,lm/60);*p++=':';p2(p,lm%60);text(&FM,176,SH-26,b,TXT);}
     btn(252,SH-29,62,24,"FINE",PANEL2,RED);if(batP>=0){pan(284,SH-55,30,18,6,PANEL);icBat(289,SH-51,20,10);}
-    if(r->toll){ps(ps(b,_("Pedaggio"))," ");feuro(b+slen(b),r->toll);int w=tw(&FS,b)+12,x=(batP>=0?280:314)-w;pan(x,SH-55,w,18,6,PANEL);textc(&FS,x,w,SH-52,b,AMB);}
+    if(r->toll+r->xc){ps(ps(b,_("Pedaggio"))," ");feuro(b+slen(b),r->toll+r->xc);int w=tw(&FS,b)+12,x=(batP>=0?280:314)-w;pan(x,SH-55,w,18,6,PANEL);textc(&FS,x,w,SH-52,b,AMB);}
     drSpeed(SH-80);
   }else{
     pan(8,8,244,34,10,PANEL);icSearch(26,24,ACC);text(&FM,44,17,_("Dove andiamo?"),TXT);
@@ -217,10 +225,10 @@ static void kDo(int k){int ch=1;if(k==30){kNum^=1;kHi=-1;dirty=1;return;}if(k==3
   if(ch){ss.st=0;kPend=1;kT=p_ms();if(kn<2){kPend=0;sStart(kb,dX,dY);kTop(1);return;}}kTop(!ch);}
 static void drList(void){char b[100];ps(ps(pn(b,nrs)," "),_("RISULTATI"));hdr(b);for(int i=0;i<5&&lsOff+i<nrs;i++){Res*r=rs+lsOff+i;row(34+i*34,34,r->n,r->c,r->ty,r->x,r->y);}
   if(!nrs)textc(&FM,0,SW,110,_("Nessun risultato"),MUT);if(lsOff)btn(8,206,148,30,"PRECEDENTI",PANEL2,TXT);if(lsOff+5<nrs)btn(164,206,148,30,"ALTRI",PANEL2,TXT);}
-static void drPrev(void){clT=30;clB=122;map_draw(1);for(int i=0;i<nR;i++)if(i!=selR){drawRoute(i,BG,56);drawRoute(i,G_(112),36);}drawRoute(selR,BG,70);drawRoute(selR,GRN,48);
+static void drPrev(void){clT=30;clB=122;map_draw(1);for(int i=0;i<nR;i++)if(i!=selR){drawRoute(i,BG,56);drawRoute(i,G_(112),36);}{Route*r=R_+selR;if(r->gz>=0){int a[2],b[2];prj(r->p[r->n-1].x,r->p[r->n-1].y,a);prj(tX,tY,b);for(int k=0;k<24;k+=2)seg(a[0]+(b[0]-a[0])*k/24,a[1]+(b[1]-a[1])*k/24,a[0]+(b[0]-a[0])*(k+1)/24,a[1]+(b[1]-a[1])*(k+1)/24,36,GRN);}}drawRoute(selR,BG,70);drawRoute(selR,GRN,48);
   int a[2];prj(R_[selR].p[0].x,R_[selR].p[0].y,a);disc(a[0]/16,a[1]/16,6,BG);disc(a[0]/16,a[1]/16,4,TXT);prj(tX,tY,a);icPin(a[0]/16,a[1]/16,RED);clT=0;clB=SH;
-  rect(0,0,SW,30,PANEL);icBack(17,15,TXT);char b[140];ps(ps(ps(b,tN),tC[0]?", ":""),tC);textn(&FM,38,7,276,b,TXT);rect(0,122,SW,118,BG);rect(0,122,SW,25,PANEL);rect(0,122,SW,1,LINE_);{u32 t=R_[selR].toll;if(t){text(&FM,10,127,_("Pedaggio"),TXT);feuro(b,t);textr(&FM,310,127,b,AMB);}else textc(&FM,0,SW,127,_("Percorso senza pedaggi"),GRN);}
-  for(int i=0;i<nR;i++){int x=4+i*105,s=i==selR;Route*r=R_+i;pan(x,150,102,54,3,s?ACC:PANEL);if(s)rrect(x+1,151,100,52,2,PANEL2);{char q[60];ps(ps(q,_(r->lab)),r->ztl?" ZTL":"");textc(&FS,x,102,154,q,r->ztl?AMB:s?ACC:MUT);}ftime(b,r->tm/10);textc(&FM,x,102,166,b,TXT);fdist(b,r->len);int w=tw(&FS,b);text(&FS,x+7,186,b,MUT);feuro(b,r->toll);textr(&FS,x+96,186,b,r->toll?AMB:GRN);(void)w;}
+  rect(0,0,SW,30,PANEL);icBack(17,15,TXT);char b[140];ps(ps(ps(b,tN),tC[0]?", ":""),tC);textn(&FM,38,7,276,b,TXT);rect(0,122,SW,118,BG);rect(0,122,SW,25,PANEL);rect(0,122,SW,1,LINE_);{u32 t=R_[selR].toll+R_[selR].xc;if(t){text(&FM,10,127,_("Pedaggio"),TXT);feuro(b,t);textr(&FM,310,127,b,AMB);}else textc(&FM,0,SW,127,_("Percorso senza pedaggi"),GRN);}
+  for(int i=0;i<nR;i++){int x=4+i*105,s=i==selR;Route*r=R_+i;pan(x,150,102,54,3,s?ACC:PANEL);if(s)rrect(x+1,151,100,52,2,PANEL2);{char q[60];ps(ps(q,_(r->lab)),r->ztl?" ZTL":"");textc(&FS,x,102,154,q,r->ztl?AMB:s?ACC:MUT);}ftime(b,(r->tm+r->xt)/10);textc(&FM,x,102,166,b,TXT);fdist(b,r->len+r->xl);int w=tw(&FS,b);text(&FS,x+7,186,b,MUT);feuro(b,r->toll+r->xc);textr(&FS,x+96,186,b,r->toll+r->xc?AMB:GRN);(void)w;}
   btn(4,208,70,30,"CASA",PANEL,TXT);btn(78,208,238,30,"AVVIA",ACC,INK);drawToast();}
 enum{I_TOLL,I_MWY,I_ZTL,I_AUTO,I_HEAD,I_ZOOM,I_SIGN,I_VOICE,I_BEEP,I_SIM,I_LANG,I_BRI,I_VOL,I_TAP,I_OFF,I_CLK,I_CAL,I_PC,I_OPEN,I_INFO,I_GPS,I_RST,I_QUIT};
 static const char*const SN[]={"Evita pedaggi","Evita autostrade","Evita ZTL","Ricalcolo automatico","Mappa nel senso di marcia","Zoom automatico","Cartelli e limiti","Voce","Avvisi sonori","Simula il percorso",
@@ -259,7 +267,7 @@ static void ckAdd(int i,int d){static const int lo[]={0,0,1,1,2024},hi[]={23,59,
 static void ckSave(void){u32 L=(u32)days(ck[4],ck[3],ck[2])*86400u+(u32)ck[0]*3600u+(u32)ck[1]*60u;u32 t=L-(u32)(tzOff(L-3600)*60);p_setutc(t);clkOk=2;cf.seen=t<cf.seen?t:cf.seen;saveCf();}
 /* ---- informazioni ---- */
 static void drInfo(void){hdr(_("INFO DI SISTEMA"));char b[160],*p;static const char*const N[]={"Versione","Sistema","Mappa","Posizione","Batteria","Memoria libera"};for(int i=0;i<6;i++){int y=42+i*32;textn(&FS,12,y+8,110,_(N[i]),MUT);rect(8,y+29,SW-16,1,PANEL2);b[0]=0;
-    switch(i){case 0:ps(b,"DrittoLi " VERS);break;case 1:p_info(0,b);break;case 2:if(haveMap)ps(ps(ps(b,mReg)," "),mDate);else ps(b,_("NESSUNA MAPPA"));break;
+    switch(i){case 0:ps(b,"DrittoLi " VERS);break;case 1:p_info(0,b);break;case 2:if(haveMap){p=ps(ps(ps(b,mReg)," "),mDate);if(nz>1){p=ps(p," +");pn(p,nz-1);}}else ps(b,_("NESSUNA MAPPA"));break;
     case 3:if(gSeen){for(int k=0;k<2;k++){int v=k?gLoE6:gLaE6;p=k?ps(b+slen(b),"  "):b;if(v<0){*p++='-';v=-v;}p=pn(p,v/1000000);*p++='.';int f=v%1000000/10;for(int z=10000;z;z/=10){*p++=(char)('0'+f/z%10);}*p=0;}}else ps(b,_("GPS cerco"));break;
     case 4:if(batP>=0){p=ps(pn(b,batP),"%");if(batC)ps(ps(p,"  "),_("in carica"));}else ps(b,"-");break;case 5:p_info(1,b);}
     textn(&FM,128,y+6,184,b,TXT);}}
@@ -325,7 +333,10 @@ static void ui_tick(void){static u32 last,lt;u32 t=p_ms();
   if(navOn&&cfgSim&&!arrived){u32 dt=t-lt;if(dt>1000)dt=1000;Route*r=R_;RP*p=r->p;int v=60;{u32 i=nIdx;if(i+1<(u32)r->n&&RT(p[i+1])>RT(p[i]))v=(int)((p[i+1].d-p[i].d)*36/(RT(p[i+1])-RT(p[i])));v=imax(15,imin(130,v));}
     gKmh=v;simD+=(u32)v*dt/36*3;u32 m=simD/100;u32 i=nIdx;while(i+2<(u32)r->n&&p[i+1].d<=m)i++;if(m>r->len)m=r->len;int L=(int)(p[i+1].d-p[i].d),f=L>0?imin(4096,(int)((i64)((int)m-(int)p[i].d)*4096/L)):0;
     gX=p[i].x+(int)((i64)(p[i+1].x-p[i].x)*f>>12);gY=p[i].y+(int)((i64)(p[i+1].y-p[i].y)*f>>12);gSeen=1;gHead=atn2(p[i+1].y-p[i].y,p[i+1].x-p[i].x);onPos();}
-  lt=t;if(nLost){nLost=0;if(navOn)reroute();}
+  lt=t;if(nCross){int g=R_[0].gz;nCross=0;if(navOn&&g>=0)replan(gt[g].b);}if(nLost){nLost=0;if(navOn)reroute();}
+  if(rsm&&!navOn&&haveMap&&scr==S_MAP&&t-rsmT>5000)replan(-1);
+  /* senza guida: la zona segue la posizione, o il punto che si guarda se si sposta la mappa */
+  if(nz>1&&haveMap&&!navOn&&!drag&&(scr==S_MAP||scr==S_HOME)){static u32 zt;static int zw,zk;if(t-zt>1500){zt=t;int f=follow||scr==S_HOME;if(!f||gSeen){int z=zoneBest(f?gX:vx,f?gY:vy,curZn);if(z!=curZn&&z==zw){if(++zk>=(f?2:1)){zk=0;if(zoneGo(z))say(zr[z].nm);dirty=1;}}else zk=0;zw=z;}}}
   if(scr==S_KEYS){if(kHi==31&&t-kD>450){kD+=90;kDo(31);}if(kPend&&t-kT>=180){kPend=0;sStart(kb,dX,dY);if(!ss.st)kTop(1);}}
   if((scr==S_KEYS||(scr==S_LIST&&!lsRec))&&ss.st){int r=sRun(30);if(r||!ss.st){if(scr==S_KEYS)kTop(1);else dirty=1;}}
   if(t-last<120)return;last=t;
@@ -338,4 +349,4 @@ static void ui_tick(void){static u32 last,lt;u32 t=p_ms();
   if(scr==S_PC||batW)dirty=1;
   if(dirty){dirty=0;ui_draw();}}
 static void ui_pc(void){scr=S_PC;loadCf();dirty=1;ui_draw();}
-static void ui_start(void){scr=S_SPLASH;loadCf();sApply();clkInit();ui_splash(1,"avvio");int ok=load();ui_splash(97,"preparo i percorsi");if(ok&&!rtInit())ok=0;ui_splash(100,"pronto");if(!ok){haveMap=0;scr=S_NOMAP;}else{gX=dX=cf.lx?cf.lx:mX;gY=dY=cf.lx?cf.ly:mY;scr=S_MAP;vz=4;}if(!sOpen)scr=S_HOME;dirty=1;}
+static void ui_start(void){scr=S_SPLASH;loadCf();loadZones();if(nz>1&&cf.lx)curZn=zoneBest(cf.lx,cf.ly,0);sApply();clkInit();ui_splash(1,"avvio");int ok=load();ui_splash(97,"preparo i percorsi");if(ok&&!rtInit())ok=0;ui_splash(100,"pronto");if(!ok){haveMap=0;scr=S_NOMAP;}else{gX=dX=cf.lx?cf.lx:mX;gY=dY=cf.lx?cf.ly:mY;scr=S_MAP;vz=4;}if(!sOpen)scr=S_HOME;dirty=1;}

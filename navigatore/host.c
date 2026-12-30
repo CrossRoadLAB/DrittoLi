@@ -8,7 +8,7 @@ static int WN;extern int printf(const char*,...);
 #include "ui.c"
 static FILE*fs_[32];
 void*p_alloc(u32 n){return malloc(n);}void p_free(void*p){free(p);}
-int p_open(const char*n){char b[300];sprintf(b,"%s/%s",DIRN,n);for(int i=0;i<32;i++)if(!fs_[i]){fs_[i]=fopen(b,"rb");return fs_[i]?i:-1;}return -1;}
+int p_open(const char*n){char b[300];sprintf(b,"%s/%s",DIRN,n);for(char*q=b;*q;q++)if(*q==92)*q=47;for(int i=0;i<32;i++)if(!fs_[i]){fs_[i]=fopen(b,"rb");return fs_[i]?i:-1;}return -1;}
 static long nrd,brd;int p_read(int h,u32 o,void*b,u32 n){nrd++;brd+=n;fseek(fs_[h],o,0);return fread(b,1,n,fs_[h]);}u32 p_size(int h){return 0;}
 void p_close(int h){fclose(fs_[h]);fs_[h]=0;}u32 p_ms(void){return T;}void p_present(void){}void p_part(int x,int y,int w,int h){}
 int p_save(const char*n,const void*b,u32 c){return 1;}int p_load(const char*n,void*b,u32 c){return 0;}
