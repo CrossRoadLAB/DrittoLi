@@ -1,0 +1,11 @@
+* text=auto
+*.bat text eol=crlf
+*.command text eol=lf
+*.ini -text
+*.exe binary
+*.wav binary
+*.bmp binary
+*.BMP binary
+*.ico binary
+*.icns binary
+*.png binary

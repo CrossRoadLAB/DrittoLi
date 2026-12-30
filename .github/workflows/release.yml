@@ -1,0 +1,106 @@
+# Tests every push. When the version in drittoli/__init__.py has no release
+# yet, a push to main also builds the apps and publishes that release.
+name: Test and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python main.py --version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" = refs/heads/main ] && ! gh release view "v$version" > /dev/null 2>&1; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: test
+    if: needs.test.outputs.release == 'true'
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, name: Windows }
+          - { os: macos-15, name: macOS-Apple-Silicon }
+          - { os: macos-15-intel, name: macOS-Intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ needs.test.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: python -m PyInstaller --noconfirm --clean drittoli.spec
+      - name: Self-test and package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $run = Start-Process dist\DrittoLi.exe -ArgumentList "--self-test" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { Get-Content self-test-error.txt; throw "Self-test failed" }
+          New-Item -ItemType Directory out | Out-Null
+          Move-Item dist\DrittoLi.exe "out\DrittoLi-$env:VERSION-${{ matrix.name }}.exe"
+      - name: Self-test and package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          dist/DrittoLi.app/Contents/MacOS/DrittoLi --self-test || { cat self-test-error.txt; exit 1; }
+          codesign --verify --deep --strict dist/DrittoLi.app
+          mkdir -p out dmg
+          mv dist/DrittoLi.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname DrittoLi -srcfolder dmg -format UDZO -ov "out/DrittoLi-$VERSION-${{ matrix.name }}.dmg"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.test.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish
+        run: |
+          (cd files && sha256sum * > SHA256SUMS.txt)
+          # Release notes: this version's section of the changelog.
+          awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          gh release create "v$VERSION" files/* --target "$GITHUB_SHA" --title "DrittoLi $VERSION" --notes-file notes.md

@@ -1,0 +1,6 @@
+osmium>=4.0
+shapely>=2.0
+numpy>=1.26
+pillow>=10
+pywebview>=5.3
+certifi

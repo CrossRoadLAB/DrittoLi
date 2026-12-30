@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+build/
+dist/
+.pytest_cache/
+.DS_Store
+self-test-error.txt
+*.elf
+*.o

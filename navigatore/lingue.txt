@@ -1,0 +1,145 @@
+# italiano|en|es|fr|de|pt|ru|zh|ja
+avvio|starting|iniciando|démarrage|Start|a iniciar|запуск|启动|起動
+apro la mappa|opening the map|abriendo el mapa|ouverture de la carte|Karte öffnen|a abrir o mapa|открываю карту|打开地图|地図を開いています
+riquadri della mappa|map tiles|cuadros del mapa|tuiles de la carte|Kartenkacheln|blocos do mapa|фрагменты карты|地图图块|地図タイル
+strade locali|local roads|calles locales|rues locales|Nebenstraßen|estradas locais|местные дороги|地方道路|一般道
+rete stradale principale|main road network|red principal|réseau principal|Hauptstraßennetz|rede principal|основные дороги|主要路网|主要道路網
+svincoli e pedaggi|junctions and tolls|enlaces y peajes|échangeurs et péages|Ausfahrten und Maut|nós e portagens|развязки и оплата|立交与收费|ICと料金
+città e paesi|cities and towns|ciudades y pueblos|villes et villages|Städte und Orte|cidades e vilas|города и сёла|城镇|市町村
+punti di interesse|points of interest|puntos de interés|points d'intérêt|Sonderziele|pontos de interesse|интересные места|兴趣点|施設情報
+preparo i percorsi|preparing routes|preparando rutas|préparation des trajets|Routen vorbereiten|a preparar rotas|подготовка маршрутов|准备路线|ルート準備
+pronto|ready|listo|prêt|bereit|pronto|готово|就绪|完了
+CALCOLO PERCORSO|CALCULATING ROUTE|CALCULANDO RUTA|CALCUL DU TRAJET|ROUTE WIRD BERECHNET|A CALCULAR ROTA|РАСЧЁТ МАРШРУТА|正在计算路线|ルート検索中
+incroci|junctions|cruces|carrefours|Kreuzungen|cruzamentos|перекрёстков|个路口|交差点
+Nessun percorso trovato|No route found|No se encontró ruta|Aucun trajet trouvé|Keine Route gefunden|Nenhuma rota encontrada|Маршрут не найден|未找到路线|ルートが見つかりません
+Percorso ricalcolato|Route recalculated|Ruta recalculada|Trajet recalculé|Route neu berechnet|Rota recalculada|Маршрут пересчитан|已重新计算路线|ルートを再検索しました
+Ricalcolo non riuscito|Recalculation failed|No se pudo recalcular|Recalcul impossible|Neuberechnung fehlgeschlagen|Falha ao recalcular|Не удалось пересчитать|重新计算失败|再検索できませんでした
+Sei arrivato!|You have arrived!|¡Has llegado!|Vous êtes arrivé !|Ziel erreicht!|Chegou ao destino!|Вы прибыли!|已到达目的地!|目的地に到着しました
+Fuori percorso|Off route|Fuera de ruta|Hors trajet|Abseits der Route|Fora da rota|Вне маршрута|已偏离路线|ルートを外れました
+Guida terminata|Guidance ended|Guía terminada|Guidage terminé|Führung beendet|Navegação terminada|Навигация завершена|导航已结束|案内を終了しました
+Salvata come CASA|Saved as HOME|Guardada como CASA|Enregistré : MAISON|Als ZUHAUSE gespeichert|Guardada como CASA|Сохранено как ДОМ|已设为家|自宅に登録しました
+Navigatore originale non trovato|Original software not found|Programa original no encontrado|Logiciel d'origine introuvable|Originalprogramm nicht gefunden|Programa original não encontrado|Исходная программа не найдена|未找到原导航程序|元のソフトがありません
+VELOCE|FASTEST|RÁPIDA|RAPIDE|SCHNELL|RÁPIDA|БЫСТРЫЙ|最快|最速
+NO PEDAGGIO|NO TOLLS|SIN PEAJES|SANS PÉAGE|OHNE MAUT|SEM PORTAGENS|БЕЗ ПЛАТНЫХ|免收费|無料道路
+ECONOMICO|CHEAPEST|ECONÓMICA|ÉCONOMIQUE|GÜNSTIG|ECONÓMICA|ДЕШЁВЫЙ|最省钱|節約
+GRATIS|FREE|GRATIS|GRATUIT|GRATIS|GRÁTIS|0€|免费|無料
+Dove andiamo?|Where to?|¿Adónde vamos?|Où allons-nous ?|Wohin?|Para onde vamos?|Куда едем?|去哪里?|どこへ行きますか
+GPS cerco|GPS searching|GPS buscando|GPS recherche|GPS sucht|GPS a procurar|GPS поиск|GPS搜索中|GPS受信中
+poi|then|luego|puis|dann|depois|затем|然后|次
+rotonda|roundabout|rotonda|rond-point|Kreisverkehr|rotunda|кольцо|环岛|ロータリー
+prosegui|continue|continúa|continuez|weiter|continue|прямо|继续行驶|直進
+FINE|END|FIN|FIN|ENDE|FIM|СТОП|结束|終了
+DESTINAZIONE|DESTINATION|DESTINO|DESTINATION|ZIEL|DESTINO|КУДА|目的地|目的地
+Cerca città, via, luogo|Search city, street, place|Busca ciudad, calle, lugar|Ville, rue, lieu|Stadt, Straße, Ort suchen|Cidade, rua, local|Город, улица, место|搜索城市、街道、地点|市町村、通り、場所
+BENZINA|FUEL|GASOLINA|ESSENCE|TANKEN|GASOLINA|АЗС|加油站|給油所
+PARCHEGGI|PARKING|PARKING|PARKING|PARKEN|PARQUES|ПАРКОВКИ|停车场|駐車場
+LOCALI|FOOD/BARS|BARES|BARS|LOKALE|BARES|КАФЕ|餐饮|飲食店
+OSPEDALI|HOSPITALS|HOSPITALES|HÔPITAUX|KLINIKEN|HOSPITAIS|БОЛЬНИЦЫ|医院|病院
+CASA|HOME|CASA|MAISON|ZUHAUSE|CASA|ДОМ|家|自宅
+Qui troverai le destinazioni recenti|Recent destinations will appear here|Aquí verás los destinos recientes|Vos destinations récentes ici|Letzte Ziele erscheinen hier|Aqui verá os destinos recentes|Здесь появятся недавние адреса|最近的目的地将显示在这里|最近の目的地がここに表示されます
+es. Roma Padova|e.g. Roma Padova|ej. Roma Padova|ex. Roma Padova|z. B. Roma Padova|ex. Roma Padova|напр. Roma Padova|例: Roma Padova|例: Roma Padova
+Nessun risultato|No results|Sin resultados|Aucun résultat|Keine Treffer|Sem resultados|Ничего не найдено|无结果|見つかりません
+Scrivi città, via o locale|Type a city, street or place|Escribe ciudad, calle o lugar|Saisissez ville, rue ou lieu|Stadt, Straße oder Ort eingeben|Escreva cidade, rua ou local|Введите город, улицу, место|输入城市、街道或地点|市町村、通り、場所を入力
+CANC|DEL|BORRAR|SUPPR|LÖSCH|APAGAR|УДАЛ|删除|削除
+SPAZIO|SPACE|ESPACIO|ESPACE|LEERTASTE|ESPAÇO|ПРОБЕЛ|空格|スペース
+RISULTATI|RESULTS|RESULTADOS|RÉSULTATS|TREFFER|RESULTADOS|РЕЗУЛЬТАТЫ|结果|結果
+PRECEDENTI|PREVIOUS|ANTERIORES|PRÉCÉDENTS|ZURÜCK|ANTERIORES|НАЗАД|上一页|前へ
+ALTRI|MORE|MÁS|SUIVANTS|WEITERE|MAIS|ЕЩЁ|更多|次へ
+AVVIA|START|INICIAR|DÉMARRER|STARTEN|INICIAR|ПОЕХАЛИ|开始|開始
+città|city|ciudad|ville|Stadt|cidade|город|城市|市
+paese|village|pueblo|village|Ort|vila|посёлок|村镇|町
+quartiere|district|barrio|quartier|Viertel|bairro|район|街区|地区
+frazione|hamlet|aldea|hameau|Weiler|aldeia|деревня|村庄|集落
+località|locality|paraje|lieu-dit|Flur|lugar|местность|地点|地域
+via|street|calle|rue|Straße|rua|улица|街道|通り
+benzina|fuel|gasolina|essence|Tankstelle|gasolina|АЗС|加油站|給油所
+parcheggio|parking|parking|parking|Parkplatz|parque|парковка|停车场|駐車場
+ospedale|hospital|hospital|hôpital|Klinik|hospital|больница|医院|病院
+locale|food/bar|bar|bar|Lokal|bar|кафе|餐饮|飲食店
+spettacolo|venue|espectáculo|spectacle|Bühne|espetáculo|досуг|演出场所|娯楽
+servizio|service|servicio|service|Dienst|serviço|услуги|服务|公共施設
+stazione|station|estación|gare|Bahnhof|estação|станция|车站|駅
+aeroporto|airport|aeropuerto|aéroport|Flughafen|aeroporto|аэропорт|机场|空港
+turismo|tourism|turismo|tourisme|Tourismus|turismo|туризм|旅游|観光
+negozio|shop|tienda|magasin|Geschäft|loja|магазин|商店|店
+IMPOSTAZIONI|SETTINGS|AJUSTES|RÉGLAGES|EINSTELLUNGEN|DEFINIÇÕES|НАСТРОЙКИ|设置|設定
+Lingua|Language|Idioma|Langue|Sprache|Idioma|Язык|语言|言語
+LINGUA|LANGUAGE|IDIOMA|LANGUE|SPRACHE|IDIOMA|ЯЗЫК|语言|言語
+Evita pedaggi|Avoid tolls|Evitar peajes|Éviter les péages|Maut vermeiden|Evitar portagens|Без платных дорог|避开收费|有料道路を避ける
+Evita autostrade|Avoid motorways|Evitar autopistas|Éviter les autoroutes|Autobahn vermeiden|Evitar autoestradas|Без автомагистралей|避开高速|高速道路を避ける
+Ricalcolo automatico|Auto reroute|Recálculo automático|Recalcul automatique|Automatisch neu berechnen|Recálculo automático|Авто-перерасчёт|自动重新规划|自動再検索
+Mappa nel senso di marcia|Map follows heading|Mapa según la marcha|Carte dans le sens de marche|Karte in Fahrtrichtung|Mapa no sentido da marcha|Карта по курсу|地图随车头方向|進行方向を上に
+Zoom automatico|Auto zoom|Zoom automático|Zoom automatique|Automatischer Zoom|Zoom automático|Авто-масштаб|自动缩放|自動ズーム
+Avvisi sonori|Sound alerts|Avisos sonoros|Alertes sonores|Signaltöne|Avisos sonoros|Звуковые сигналы|提示音|通知音
+Simula il percorso|Simulate route|Simular la ruta|Simuler le trajet|Route simulieren|Simular a rota|Симуляция маршрута|模拟行驶|デモ走行
+Modalità PC (USB)|PC mode (USB)|Modo PC (USB)|Mode PC (USB)|PC-Modus (USB)|Modo PC (USB)|Режим ПК (USB)|电脑模式 (USB)|PCモード (USB)
+Navigatore originale|Original software|Programa original|Logiciel d'origine|Originalprogramm|Programa original|Исходная программа|原导航程序|元のナビソフト
+Copia memoria interna|Copy internal memory|Copiar memoria interna|Copier la mémoire interne|Internen Speicher kopieren|Copiar memória interna|Копия внутр. памяти|复制内部存储器|内蔵メモリをコピー
+Copia completata|Copy finished|Copia completada|Copie terminée|Kopie fertig|Cópia concluída|Копирование завершено|复制完成|コピー完了
+Copia non riuscita|Copy failed|Copia fallida|Échec de la copie|Kopieren fehlgeschlagen|A cópia falhou|Ошибка копирования|复制失败|コピー失敗
+Batteria in carica|Battery charging|Batería cargando|Batterie en charge|Akku lädt|Bateria a carregar|Аккумулятор заряжается|电池充电中|充電中
+Batteria scarica|Battery low|Batería baja|Batterie faible|Akku schwach|Bateria fraca|Аккумулятор разряжен|电量不足|バッテリー残量低下
+Il disco non compare? Tocca qui|Disk not showing? Tap here|¿No aparece el disco? Toca aquí|Disque absent ? Touchez ici|Laufwerk fehlt? Hier tippen|O disco não aparece? Toque aqui|Диск не виден? Нажмите здесь|没有显示磁盘？点这里|ディスクが出ない？ここをタップ
+Chiudi l'app|Close the app|Cerrar la app|Fermer l'appli|App schließen|Fechar a app|Закрыть приложение|关闭应用|アプリを終了
+ALTRO|MORE|MÁS|SUITE|MEHR|MAIS|ЕЩЁ|更多|次へ
+INDIETRO|BACK|ATRÁS|RETOUR|ZURÜCK|VOLTAR|НАЗАД|返回|戻る
+NESSUNA MAPPA|NO MAP|SIN MAPA|AUCUNE CARTE|KEINE KARTE|SEM MAPA|НЕТ КАРТЫ|没有地图|地図がありません
+Collega il navigatore al PC|Connect the device to the PC|Conecta el navegador al PC|Branchez le GPS au PC|Navi mit dem PC verbinden|Ligue o navegador ao PC|Подключите прибор к ПК|将导航仪连接到电脑|ナビをPCに接続
+e avvia "Aggiorna mappe"|and start "Aggiorna mappe"|y abre "Aggiorna mappe"|et lancez "Aggiorna mappe"|und "Aggiorna mappe" starten|e abra "Aggiorna mappe"|и запустите "Aggiorna mappe"|并启动 "Aggiorna mappe"|"Aggiorna mappe" を起動
+MODALITÀ PC|PC MODE|MODO PC|MODE PC|PC-MODUS|MODO PC|РЕЖИМ ПК|电脑模式|PCモード
+Collega il cavo e apri sul PC|Plug in the cable and open on the PC|Conecta el cable y abre en el PC|Branchez le câble et ouvrez sur le PC|Kabel anschließen und am PC öffnen|Ligue o cabo e abra no PC|Подключите кабель и откройте на ПК|连接数据线并在电脑上打开|ケーブルを接続しPCで開く
+TORNA AL NAVIGATORE|BACK TO NAVIGATION|VOLVER AL NAVEGADOR|RETOUR AU GPS|ZURÜCK ZUM NAVI|VOLTAR AO NAVEGADOR|К НАВИГАТОРУ|返回导航|ナビに戻る
+riparte da solo quando stacchi il cavo|restarts when you unplug the cable|se reinicia al quitar el cable|redémarre quand vous débranchez|startet neu, wenn das Kabel ab ist|reinicia ao retirar o cabo|запустится, когда отключите кабель|拔下数据线后自动重启|ケーブルを抜くと再起動します
+divieti di svolta|turn restrictions|giros prohibidos|interdictions de tourner|Abbiegeverbote|proibições de viragem|запреты поворотов|转弯限制|右左折規制
+cartelli stradali|road signs|señales de tráfico|panneaux routiers|Verkehrszeichen|sinais de trânsito|дорожные знаки|交通标志|道路標識
+Cartelli e limiti|Signs and speed limits|Señales y límites|Panneaux et limites|Schilder und Tempolimits|Sinais e limites|Знаки и ограничения|标志与限速|標識と制限速度
+Evita ZTL|Avoid restricted zones|Evitar zonas restringidas|Éviter zones à trafic limité|Umweltzonen meiden|Evitar zonas restritas|Объезжать закрытые зоны|避开限行区|規制区域を避ける
+VIGNETTA|VIGNETTE|VIÑETA|VIGNETTE|VIGNETTE|VINHETA|ВИНЬЕТКА|通行贴|ビネット
+A PAGAMENTO|TOLL|DE PAGO|PAYANT|MAUT|PAGO|ПЛАТНО|收费|有料
+Il percorso entra in una ZTL|The route enters a restricted zone|La ruta entra en zona restringida|Le trajet entre en zone limitée|Route führt in eine Sperrzone|A rota entra em zona restrita|Маршрут заходит в закрытую зону|路线进入限行区|ルートに規制区域があります
+Voce|Voice|Voz|Voix|Stimme|Voz|Голос|语音|音声
+Voce attivata|Voice on|Voz activada|Voix activée|Stimme an|Voz ligada|Голос включён|语音已开启|音声オン
+Voce disattivata|Voice off|Voz desactivada|Voix désactivée|Stimme aus|Voz desligada|Голос выключен|语音已关闭|音声オフ
+NAVIGATORE|NAVIGATION|NAVEGADOR|NAVIGATION|NAVIGATION|NAVEGADOR|НАВИГАТОР|导航|ナビ
+Luminosità|Brightness|Brillo|Luminosité|Helligkeit|Brilho|Яркость|亮度|明るさ
+Volume|Volume|Volumen|Volume|Lautstärke|Volume|Громкость|音量|音量
+Tono dei tasti|Key tone|Tono de teclas|Son des touches|Tastenton|Som das teclas|Звук нажатий|按键音|タッチ音
+Spegni lo schermo|Screen off|Apagar pantalla|Écran éteint après|Bildschirm aus|Desligar ecrã|Выключать экран|自动关屏|画面オフ
+mai|never|nunca|jamais|nie|nunca|никогда|从不|しない
+Data e ora|Date and time|Fecha y hora|Date et heure|Datum und Uhrzeit|Data e hora|Дата и время|日期和时间|日付と時刻
+DATA E ORA|DATE AND TIME|FECHA Y HORA|DATE ET HEURE|DATUM UND UHRZEIT|DATA E HORA|ДАТА И ВРЕМЯ|日期和时间|日付と時刻
+Calibra lo schermo|Calibrate screen|Calibrar pantalla|Calibrer l'écran|Touchscreen kalibrieren|Calibrar ecrã|Калибровка экрана|校准屏幕|画面の調整
+Calibrazione non disponibile|Calibration not available|Calibración no disponible|Calibrage indisponible|Kalibrierung nicht verfügbar|Calibração indisponível|Калибровка недоступна|无法校准|調整できません
+Apri subito il navigatore|Open navigation at start|Abrir navegador al inicio|Ouvrir la carte au départ|Navigation direkt öffnen|Abrir navegador ao iniciar|Сразу открывать карту|启动后直接导航|起動時にナビを開く
+Info di sistema|System info|Info del sistema|Infos système|Systeminfo|Info do sistema|О системе|系统信息|システム情報
+INFO DI SISTEMA|SYSTEM INFO|INFO DEL SISTEMA|INFOS SYSTÈME|SYSTEMINFO|INFO DO SISTEMA|О СИСТЕМЕ|系统信息|システム情報
+Ripristina impostazioni|Reset settings|Restablecer ajustes|Réinitialiser|Zurücksetzen|Repor definições|Сбросить настройки|恢复默认设置|設定をリセット
+Tocca ancora per confermare|Tap again to confirm|Toca otra vez para confirmar|Touchez encore pour confirmer|Zum Bestätigen erneut tippen|Toque de novo para confirmar|Нажмите ещё раз|再次点击确认|もう一度タップで確定
+Impostazioni ripristinate|Settings reset|Ajustes restablecidos|Réglages réinitialisés|Einstellungen zurückgesetzt|Definições repostas|Настройки сброшены|设置已恢复|リセットしました
+Fuso orario|Time zone|Zona horaria|Fuseau|Zeitzone|Fuso horário|Часовой пояс|时区|時間帯
+automatico|automatic|automático|auto|automatisch|automático|авто|自动|自動
+SALVA|SAVE|GUARDAR|ENREGISTRER|SPEICHERN|GUARDAR|СОХРАНИТЬ|保存|保存
+Ora|Hour|Hora|Heure|Stunde|Hora|Час|时|時
+Minuti|Min|Min|Min|Min|Min|Мин|分|分
+Giorno|Day|Día|Jour|Tag|Dia|День|日|日
+Mese|Month|Mes|Mois|Monat|Mês|Месяц|月|月
+Anno|Year|Año|Année|Jahr|Ano|Год|年|年
+Versione|Version|Versión|Version|Version|Versão|Версия|版本|バージョン
+Sistema|System|Sistema|Système|System|Sistema|Система|系统|システム
+Mappa|Map|Mapa|Carte|Karte|Mapa|Карта|地图|地図
+Posizione|Position|Posición|Position|Position|Posição|Координаты|位置|位置
+Batteria|Battery|Batería|Batterie|Akku|Bateria|Батарея|电池|バッテリー
+Memoria libera|Free memory|Memoria libre|Mémoire libre|Freier Speicher|Memória livre|Свободно|可用内存|空きメモリ
+in carica|charging|cargando|en charge|lädt|a carregar|зарядка|充电中|充電中
+Satelliti GPS|GPS satellites|Satélites GPS|Satellites GPS|GPS-Satelliten|Satélites GPS|Спутники GPS|GPS卫星|GPS衛星
+SATELLITI GPS|GPS SATELLITES|SATÉLITES GPS|SATELLITES GPS|GPS-SATELLITEN|SATÉLITES GPS|СПУТНИКИ GPS|GPS卫星|GPS衛星
+Riavvio il GPS|Restarting GPS|Reiniciando el GPS|Redémarrage du GPS|GPS startet neu|A reiniciar o GPS|Перезапуск GPS|正在重启GPS|GPSを再起動中
+Il ricevitore non risponde|Receiver not responding|El receptor no responde|Le récepteur ne répond pas|Empfänger antwortet nicht|O recetor não responde|Приёмник не отвечает|接收器无响应|受信機の応答なし
+Posizione trovata|Position found|Posición encontrada|Position trouvée|Position gefunden|Posição encontrada|Координаты найдены|已定位|測位完了
+Ricevo, calcolo la posizione|Receiving, computing position|Recibo, calculo la posición|Réception, calcul en cours|Empfang, berechne Position|A receber, a calcular posição|Приём, расчёт координат|接收中，正在计算位置|受信中、位置を計算
+Nessun satellite: serve il cielo aperto|No satellites: open sky needed|Sin satélites: busca cielo abierto|Aucun satellite : ciel dégagé|Keine Satelliten: freier Himmel|Sem satélites: procure céu aberto|Нет спутников: нужно открытое небо|无卫星：请到开阔处|衛星なし：空の開けた場所へ
+In vista|In view|Visibles|Visibles|Sichtbar|À vista|Видно|可见|可視
+con segnale|with signal|con señal|avec signal|mit Signal|com sinal|с сигналом|有信号|受信
+usati|used|usados|utilisés|genutzt|usados|в работе|使用|使用
+La prima volta può volerci un quarto d'ora|The first time can take 15 minutes|La primera vez puede tardar 15 min|La première fois : jusqu'à 15 min|Beim ersten Mal bis zu 15 Minuten|A primeira vez pode levar 15 min|Первый раз - до 15 минут|首次定位可能需要15分钟|初回は15分ほどかかります
+RIAVVIA IL GPS|RESTART GPS|REINICIAR GPS|REDÉMARRER LE GPS|GPS NEU STARTEN|REINICIAR GPS|ПЕРЕЗАПУСТИТЬ GPS|重启GPS|GPSを再起動

@@ -1,0 +1,3 @@
+Cartelli mostrati dal navigatore: PNG quadrati con sfondo trasparente (almeno 64x64).
+Nomi: limite (vuoto, senza numero), semaforo, stop, precedenza, autovelox, passaggio_livello, casello.
+Se un file manca resta il disegno di base. Poi premi AGGIORNA NAVIGATORE.
