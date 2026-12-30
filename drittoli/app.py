@@ -132,10 +132,13 @@ def scarica(i):
     tot, lm = remoto(z['url']); vecchia = info(i); ped = pedaggi()
     if vecchia and vecchia.get('lm') == lm and lm and (modo(i) or vecchia.get('ped') == ped): j.update(fase='fatto', pct=100, msg=M('gia')); return
     if shutil.disk_usage(CASA).free < tot*3: raise Err('spazio_pc', '%.1f' % (tot*3/1e9))
-    fatto = 0
+    fatto = 0; seg_ok = False
     try:
-        if json.load(open(seg)) == [tot, lm]: fatto = os.path.getsize(part)
+        if json.load(open(seg)) == [tot, lm]: seg_ok = True; fatto = os.path.getsize(part) if os.path.exists(part) else 0
+        elif os.path.exists(f): os.remove(f)
     except Exception: pass
+    if os.path.exists(f) and os.path.getsize(f) == tot and seg_ok:      # gia' scaricata: mancava solo la conversione
+        converti(i, f, lm); os.remove(f); os.remove(seg); return
     json.dump([tot, lm], open(seg, 'w')); h = dict(UA)
     if fatto: h['Range'] = 'bytes=%d-' % fatto
     if fatto < tot or not tot:
@@ -161,17 +164,23 @@ def scarica(i):
     os.replace(part, f); converti(i, f, lm); os.remove(f)
     if os.path.exists(seg): os.remove(seg)
 
+FIGLI = []                                # conversioni in corso: si fermano insieme al programma
+def esci():
+    for p in FIGLI:
+        try: p.kill()
+        except OSError: pass
+    os._exit(0)
+
 def converti(i, f, lm):
-    j = JOB[i]; out = os.path.join(MAPPE, i); os.makedirs(out, exist_ok=True)
-    try: os.remove(os.path.join(out, 'info.json'))
-    except OSError: pass
+    j = JOB[i]; vera = os.path.join(MAPPE, i); out = vera + '.nuova'; shutil.rmtree(out, True); os.makedirs(out, exist_ok=True)      # si scambia alla fine: intanto la mappa di prima resta usabile
     try: d = time.strftime('%d/%m/%Y', email.utils.parsedate(lm))
     except Exception: d = time.strftime('%d/%m/%Y')
-    av = os.path.join(CASA, 'avanzamento.txt')
+    av = os.path.join(CASA, 'avanzamento-%s.txt' % i)
     try: os.remove(av)
     except OSError: pass
     p = subprocess.Popen(me_stesso('--converti', av, f, out, Z[i]['nome'], d, F_PED if os.path.exists(F_PED) and not modo(i) else '', str(modo(i)), '0' if catena(i) & NO_AUTOVELOX else '1'),
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **({'creationflags': 0x08000000} if os.name == 'nt' else {}))
+    FIGLI.append(p)
     leggi = lambda: open(av, encoding='utf-8').read() if os.path.exists(av) else ''
     while p.poll() is None:
         time.sleep(.3)
@@ -179,9 +188,19 @@ def converti(i, f, lm):
         except OSError: t = ''
         if t[3:4] == '%': j.update(fase='converto', pct=int(t[:3]), msg=M('testo', '%d%%' % int(t[:3])))
         if ferma.is_set(): p.kill()
-    if p.wait(): raise Err('annullato') if ferma.is_set() else Err('conv_no', leggi()[-300:])
+    e = p.wait(); FIGLI.remove(p); t = leggi() if e else ''
+    try: os.remove(av)
+    except OSError: pass
+    if e: raise Err('annullato') if ferma.is_set() else Err('conv_no', t[-300:])
     b = sum(os.path.getsize(os.path.join(out, q)) for q in FILES)
     json.dump(dict(id=i, nome=Z[i]['nome'], data=d, lm=lm, byte=b, v=FORMATO, ped=None if modo(i) else mappe.PED.get('data')), open(os.path.join(out, 'info.json'), 'w', encoding='utf-8'))
+    for n in range(20):                       # su Windows la cartella puo' essere occupata per un attimo
+        try:
+            if os.path.isdir(vera): shutil.rmtree(vera)
+            os.replace(out, vera); break
+        except OSError:
+            if n == 19: raise
+            time.sleep(.5)
     j.update(fase='fatto', pct=100, msg=M('pronta_mb', '%.0f' % (b/1e6)))
 
 def copia(a, b, j, base, tot):
@@ -261,7 +280,15 @@ def prepara(_):
     """Prepara le mappe scaricate per la pagina dei percorsi."""
     j = JOB['perc']; ids = pronte()
     if not ids: raise Err('senza_mappe')
-    PERC.update(k=None); f = lega(ids, None, j); PERC.update(k=chiave(ids), ids=ids, f=f); j.update(fase='fatto', pct=100, msg=M('testo', ''))
+    f = lega(ids, None, j); PERC.update(k=chiave(ids), ids=ids, f=f); j.update(fase='fatto', pct=100, msg=M('testo', ''))
+
+def prepara_ora():
+    if not prep.acquire(False): return
+    JOB['perc'] = dict(fase='attesa', pct=0, msg=M('testo', ''))
+    try: prepara('')
+    except Exception as e: JOB['perc'].update(fase='errore', msg=e.v if isinstance(e, Err) else M('testo', str(e)))
+    finally: prep.release()
+prep = threading.Lock()
 
 def pezzo(f, o, n):
     """Un pezzo di un file mappa per il motore; solo i file delle mappe pronte."""
@@ -326,22 +353,36 @@ def installa(ids):
     app_su_sd(d); voci(d); cartelli(d); scrivi_ora(d); perc_su_sd(d)
     j.update(fase='fatto', pct=100, msg=M('nav_ok')); STATO['msg'] = M('nav_ok')
 
-def posto(cmd, i): return i if cmd == 'scarica' else 'nav' if cmd == 'installa' else 'perc'
+def posto(cmd, i): return i if cmd == 'scarica' else 'nav'
+F_CODA = os.path.join(CASA, 'coda.json')
+def segna():
+    """Ricorda le zone ancora da fare: se il programma viene chiuso, alla prossima apertura riprende."""
+    l = [i for i, j in list(JOB.items()) if i in Z and j.get('fase') in ('attesa', 'scarico', 'converto')]
+    try: json.dump(l, open(F_CODA, 'w'))
+    except OSError: pass
+def riprendi():
+    try: l = [i for i in json.load(open(F_CODA)) if i in Z]
+    except Exception: l = []
+    l += [i for i in Z if i not in l and os.path.exists(os.path.join(CASA, i + '.osm.pbf'))]      # scaricate e mai convertite
+    for i in l: accoda('scarica', i)
+
 def lavoratore():
     while True:
         time.sleep(.2)
         with lock: c = coda.pop(0) if coda else None
         if not c: continue
         cmd, i = c; ferma.clear(); STATO['err'] = STATO['msg'] = ''
-        try: {'scarica': scarica, 'installa': installa, 'prepara': prepara}[cmd](i)
+        try: {'scarica': scarica, 'installa': installa}[cmd](i)
         except Exception as e:
             v = e.v if isinstance(e, Err) else M('testo', str(e)); JOB[posto(cmd, i)].update(fase='errore', msg=v); STATO['err'] = v
+        segna()
 
 def accoda(cmd, i):
     with lock:
         k = posto(cmd, i)
         if any(x == (cmd, i) for x in coda) or JOB.get(k, {}).get('fase') in ('attesa', 'scarico', 'converto', 'copio'): return
         JOB[k] = dict(fase='attesa', pct=0, msg=M('testo', '')); coda.append((cmd, i))
+    segna()
 
 def guardiano(apri):
     """Quando il navigatore viene collegato controlla se esiste una mappa piu' nuova."""
@@ -409,7 +450,7 @@ class H(BaseHTTPRequestHandler):
         q = json.loads(self.rfile.read(min(65536, int(self.headers.get('Content-Length') or 0))) or b'{}'); c, i = q.get('cmd'), q.get('id')
         if c == 'scarica' and i in Z and Z[i]['byte'] <= MAX: accoda(c, i)
         elif c == 'installa' and isinstance(i, list) and all(isinstance(x, str) and x in Z for x in i): accoda(c, sorted(set(i)))
-        elif c == 'prepara': accoda(c, '')
+        elif c == 'prepara': threading.Thread(target=prepara_ora, daemon=True).start()
         elif c == 'perc_salva' and isinstance(i, dict):
             try: perc_salva(i)
             except (KeyError, ValueError, TypeError, IndexError): return self.out(b'{}', c=400)
@@ -421,7 +462,7 @@ class H(BaseHTTPRequestHandler):
                 coda.clear()
         elif c == 'auto': STATO['auto'] = not STATO['auto']; json.dump({'auto': STATO['auto']}, open(CFG, 'w'))
         elif c == 'avvio': avvio_cambia()
-        elif c == 'chiudi': self.out(b'{}'); threading.Thread(target=lambda: (time.sleep(.3), os._exit(0))).start(); return
+        elif c == 'chiudi': self.out(b'{}'); threading.Thread(target=lambda: (time.sleep(.3), esci())).start(); return
         self.out(b'{}')
 
 PORTA = int(os.environ.get('CRNAV_PORTA', 8737)); URL = 'http://127.0.0.1:%d/' % PORTA
@@ -461,7 +502,7 @@ def finestra(mio):
                 stato_['chiudi'] = True; w.minimize()
                 def fine():
                     while occupato(): time.sleep(1)
-                    os._exit(0)
+                    esci()
                 threading.Thread(target=fine, daemon=True).start(); return False
         w.events.closing += chiude
         webview.start(private_mode=False, storage_path=os.path.join(CASA, 'finestra')); return True
@@ -481,6 +522,7 @@ def main(a):
             if n == 0 and chiudi_vecchio(): continue
             if not sf: finestra(False)
             return 0
+    riprendi()
     for t, x in ((lavoratore, ()), (guardiano, (sf,)), (srv.serve_forever, ())): threading.Thread(target=t, args=x, daemon=True).start()
     if sf or not finestra(True):
         while True: time.sleep(3600)

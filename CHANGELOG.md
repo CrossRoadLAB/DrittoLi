@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.6.1
+
+- Program: the ROUTES page no longer waits for the maps still being downloaded or converted.
+- Program: areas left halfway when the program is closed continue by themselves at the next start, without downloading again a file that is already complete.
+- Program: closing the program also stops the conversion in progress.
+
 ## 4.6.0
 
 - Program: new ROUTES page. Search a place or click the map, add up to nine stops, compare fastest, toll-free and cheapest route, then save it. The page runs the navigator's own engine (compiled to WebAssembly), so map, search and routes are the same as on the device.

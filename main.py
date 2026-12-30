@@ -22,4 +22,5 @@ def main():
 if __name__ == "__main__":
     c = main()
     sys.stdout and sys.stdout.flush()
+    if 'drittoli.app' in sys.modules and not c: sys.modules['drittoli.app'].esci()    # ferma anche la conversione in corso
     os._exit(c or 0)
