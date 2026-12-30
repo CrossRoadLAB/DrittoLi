@@ -155,3 +155,7 @@ Il segno deve stare sotto il dito|The mark must be under your finger|La marca de
 RIFAI|REDO|REPETIR|REFAIRE|NEU|REPETIR|ЗАНОВО|重做|やり直す
 Schermo calibrato|Screen calibrated|Pantalla calibrada|Écran calibré|Bildschirm kalibriert|Ecrã calibrado|Экран откалиброван|屏幕已校准|画面を調整しました
 Salvataggio non riuscito|Could not save|No se pudo guardar|Échec de l'enregistrement|Speichern fehlgeschlagen|Não foi possível guardar|Не удалось сохранить|保存失败|保存できませんでした
+Percorsi salvati|Saved routes|Rutas guardadas|Itinéraires enregistrés|Gespeicherte Routen|Percursos guardados|Сохранённые маршруты|已保存的路线|保存したルート
+PERCORSI SALVATI|SAVED ROUTES|RUTAS GUARDADAS|ITINÉRAIRES|ROUTEN|PERCURSOS|МАРШРУТЫ|已保存的路线|保存したルート
+tappe|stops|paradas|étapes|Stopps|paragens|остан.|途经点|経由地
+Tocca ancora per saltare la tappa|Tap again to skip this stop|Toca otra vez para saltar la parada|Touchez encore pour sauter l'étape|Nochmal tippen: Stopp überspringen|Toque de novo para saltar a paragem|Ещё раз: пропустить остановку|再点一次跳过途经点|もう一度で経由地をスキップ

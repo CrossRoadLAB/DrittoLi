@@ -51,7 +51,8 @@ Then:
 1. Copy the whole content of the navigator's SD card to a folder on your computer, as a backup.
 2. Connect the navigator, or put its SD card in a card reader.
 3. Press **DOWNLOAD** on one or more areas, then **UPDATE DEVICE**. Neighbouring areas are linked: the navigator changes area by itself while you drive.
-4. Remove the disk safely and restart the navigator.
+4. Optional: on the **ROUTES** page prepare your routes with the mouse and save them. You will find them on the navigator in DESTINATION > Saved routes.
+5. Remove the disk safely and restart the navigator.
 
 Tolls, limits and restrictions are only a guide: road signs always come first.
 
@@ -128,7 +129,8 @@ Poi:
 1. Copia tutto il contenuto della scheda SD del navigatore in una cartella del computer, come backup.
 2. Collega il navigatore, oppure metti la sua scheda SD in un lettore.
 3. Premi **SCARICA** su una o più zone, poi **AGGIORNA NAVIGATORE**. Le zone vicine vengono collegate: il navigatore passa da una all'altra da solo mentre guidi.
-4. Rimuovi il disco in sicurezza e riavvia il navigatore.
+4. Facoltativo: nella pagina **PERCORSI** prepara i percorsi con il mouse e salvali. Li trovi sul navigatore in DESTINAZIONE > Percorsi salvati.
+5. Rimuovi il disco in sicurezza e riavvia il navigatore.
 
 Pedaggi, limiti e divieti sono indicativi: valgono sempre i cartelli sulla strada.
 

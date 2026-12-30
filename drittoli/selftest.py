@@ -32,7 +32,10 @@ def prova():
     for x in ['CRLAB/Z/' + i + '/' + y for y in A.FILES + ['info.json']] + ['CRLAB/' + y for y in ['ZONE.BIN', 'ORA.BIN', 'CARTELLI.BIN', 'VOCI/ja/voice_left.wav']] + ['YGAutoRun.ini', 'drittoli.ico', 'MobileNavigator/MobileNavigator_orig.exe', 'MobileNavigator/welcome/WELCOME_320X240_originale.BMP']:
         assert os.path.getsize(os.path.join(sd, x)) > 0, x
     assert list(A.sul_nav(sd)) == [i] and open(os.path.join(sd, 'MobileNavigator', 'MobileNavigator.exe'), 'rb').read(2) == b'MZ'
+    A.perc_salva(dict(nome='Prova', modo=1, punti=[[1, 2, 'A', 0, 0, 0], [3, 4, 'B', 60, 1000, 0]])); assert os.path.getsize(os.path.join(sd, 'CRLAB', 'PERCORSI.BIN')) == 652
+    A.JOB['perc'] = {}; A.prepara(''); assert A.pezzo('ZONE.BIN', 0, 4) == b'CRZ1' and A.pezzo('Z/' + i + '/META.BIN', 0, 4) == b'CRX1' and A.pezzo('Z/../info.json', 0, 4) is None
     s = A.ThreadingHTTPServer(('127.0.0.1', 0), A.H); threading.Thread(target=s.serve_forever, daemon=True).start(); u = 'http://127.0.0.1:%d' % s.server_port
+    assert urllib.request.urlopen(u + '/motore.wasm').read(4) == b'\0asm' and b'WebAssembly' in urllib.request.urlopen(u + '/motore.js').read()
     assert '@@' not in urllib.request.urlopen(u + '/').read().decode(); d = json.load(urllib.request.urlopen(u + '/stato')); assert d['nav'] == sd and len(d['zone']) > 500; s.shutdown()
     import webview  # la finestra
     if sys.platform == 'win32': import webview.platforms.edgechromium, webview.platforms.winforms  # noqa

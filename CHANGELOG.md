@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.6.0
+
+- Program: new ROUTES page. Search a place or click the map, add up to nine stops, compare fastest, toll-free and cheapest route, then save it. The page runs the navigator's own engine (compiled to WebAssembly), so map, search and routes are the same as on the device.
+- Saved routes are copied to the navigator when it is connected, and appear in DESTINATION > Saved routes.
+- Navigator: guidance stop by stop, across areas too; tap the top bar twice to skip a stop.
+- Navigator: after a recalculation the chosen kind of route (cheapest too) is kept.
+
 ## 4.5.0
 
 - Navigator: new touch screen calibration with our own graphics, which replaces the system one that did not open. Five targets, an accuracy check and a free test before saving.

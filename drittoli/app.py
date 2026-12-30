@@ -1,6 +1,6 @@
 """DrittoLi (CrossRoad LAB) - programma per PC e Mac. Scarica le mappe OpenStreetMap da Geofabrik, le converte e le copia sul navigatore.
 La finestra mostra una pagina servita solo su questo computer (127.0.0.1)."""
-import os, re, sys, json, time, struct, threading, subprocess, shutil, hashlib, urllib.request, secrets, string, ssl, webbrowser, email.utils, filecmp, plistlib
+import os, re, sys, json, time, struct, threading, subprocess, shutil, hashlib, urllib.request, urllib.parse, secrets, string, ssl, webbrowser, email.utils, filecmp, plistlib
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from . import __version__, legami, mappe
 QUI = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
@@ -245,9 +245,55 @@ def lega(ids, d, j):
         q = json.load(open(os.path.join(p, 'info.json'), encoding='utf-8')); z.append((i, p, q))
     k = hashlib.md5(json.dumps([1, [[i, q.get('lm'), q.get('ped'), q.get('byte')] for i, _, q in z]]).encode()).hexdigest()[:16]; c = os.path.join(CASA, 'legami'); os.makedirs(c, exist_ok=True); f = os.path.join(c, k + '.bin')
     if not os.path.exists(f):
-        for x in os.listdir(c): os.remove(os.path.join(c, x))
+        for x in sorted(os.listdir(c), key=lambda x: os.path.getmtime(os.path.join(c, x)))[:-5]: os.remove(os.path.join(c, x))
         j.update(fase='converto', pct=0, msg=M('lego')); legami.scrivi([(cart(i), Z[i]['nome'] if i in Z else q['nome'], p) for i, p, q in z], f, lambda p: j.update(pct=p))
     return f
+
+# ---- percorsi preparati sul PC
+F_PERC = os.path.join(CASA, 'percorsi.json'); PERC = {'k': None, 'ids': [], 'f': None}
+def percorsi():
+    try: return json.load(open(F_PERC, encoding='utf-8'))
+    except Exception: return []
+def pronte(): return sorted(i for i in Z if os.path.isdir(os.path.join(MAPPE, i)) and info(i))[:16]
+def chiave(ids): return hashlib.md5(json.dumps([[i, (info(i) or {}).get('lm'), (info(i) or {}).get('ped')] for i in ids]).encode()).hexdigest()[:12]
+
+def prepara(_):
+    """Prepara le mappe scaricate per la pagina dei percorsi."""
+    j = JOB['perc']; ids = pronte()
+    if not ids: raise Err('senza_mappe')
+    PERC.update(k=None); f = lega(ids, None, j); PERC.update(k=chiave(ids), ids=ids, f=f); j.update(fase='fatto', pct=100, msg=M('testo', ''))
+
+def pezzo(f, o, n):
+    """Un pezzo di un file mappa per il motore; solo i file delle mappe pronte."""
+    p = f.split('/')
+    if f == 'ZONE.BIN': c = PERC['f']
+    elif len(p) == 3 and p[0] == 'Z' and p[2] in FILES: c = next((os.path.join(MAPPE, i, p[2]) for i in PERC['ids'] if cart(i) == p[1]), None)
+    else: c = None
+    if not c or not os.path.exists(c): return None
+    with open(c, 'rb') as x: x.seek(o); return x.read(min(max(n, 0), 1 << 20))
+
+def perc_salva(q):
+    p = [[int(a[0]), int(a[1]), str(a[2])[:60], max(0, int(a[3])), max(0, int(a[4])), max(0, int(a[5]))] for a in q['punti']][:11]
+    if len(p) < 2 or not str(q.get('nome', '')).strip(): return
+    l = percorsi(); i = str(q.get('id') or secrets.token_hex(4)); r = dict(id=i, nome=str(q['nome']).strip()[:39], modo=int(q.get('modo', 0)) % 3, punti=p, zone=[str(z) for z in q.get('zone', []) if z in Z], mwy=bool(q.get('mwy')), ztl=bool(q.get('ztl', True)))
+    n = [r if x['id'] == i else x for x in l] if any(x['id'] == i for x in l) else [r] + l
+    if len(n) > 60: STATO['err'] = M('troppi_perc'); return
+    perc_scrivi(n)
+def perc_scrivi(l):
+    with open(F_PERC + '.tmp', 'w', encoding='utf-8') as f: json.dump(l, f, ensure_ascii=False)
+    os.replace(F_PERC + '.tmp', F_PERC); d = navigatore()
+    if d: perc_su_sd(d)
+def perc_su_sd(d):
+    """Copia i percorsi sulla scheda. Se su questo PC non se ne sono mai fatti, quelli della scheda restano."""
+    if not os.path.exists(F_PERC) or not os.path.isdir(os.path.join(d, 'CRLAB')): return
+    l = percorsi(); b = struct.pack('<4sI', b'CRV1', len(l))
+    for r in l:
+        p = r['punti'][1:]; b += struct.pack('<40sBBBx', mappe.lat1(r['nome'], 39), r['modo'], len(p), (1 if r.get('mwy') else 0) | (0 if r.get('ztl', True) else 2)) + b''.join(struct.pack('<iiIII40s', x, y, t, m, c, mappe.lat1(n, 39)) for x, y, n, t, m, c in p) + b'\0'*60*(10-len(p))
+    f = os.path.join(d, 'CRLAB', 'PERCORSI.BIN')
+    try:
+        if os.path.exists(f) and open(f, 'rb').read() == b: return
+        with open(f, 'wb') as x: x.write(b); x.flush(); os.fsync(x.fileno())
+    except OSError as e: STATO['err'] = M('testo', str(e))
 
 def installa(ids):
     """Mette sulla scheda esattamente queste zone: copia quelle nuove o cambiate, toglie le altre, le collega fra loro."""
@@ -277,22 +323,23 @@ def installa(ids):
         for f in FILES: b = copia(os.path.join(MAPPE, i, f), os.path.join(dove(i), f), j, b, tot)
         shutil.copyfile(os.path.join(MAPPE, i, 'info.json'), os.path.join(dove(i), 'info.json'))
     shutil.copyfile(lego, zb + '.tmp'); os.replace(zb + '.tmp', zb)
-    app_su_sd(d); voci(d); cartelli(d); scrivi_ora(d)
+    app_su_sd(d); voci(d); cartelli(d); scrivi_ora(d); perc_su_sd(d)
     j.update(fase='fatto', pct=100, msg=M('nav_ok')); STATO['msg'] = M('nav_ok')
 
+def posto(cmd, i): return i if cmd == 'scarica' else 'nav' if cmd == 'installa' else 'perc'
 def lavoratore():
     while True:
         time.sleep(.2)
         with lock: c = coda.pop(0) if coda else None
         if not c: continue
         cmd, i = c; ferma.clear(); STATO['err'] = STATO['msg'] = ''
-        try: scarica(i) if cmd == 'scarica' else installa(i)
+        try: {'scarica': scarica, 'installa': installa, 'prepara': prepara}[cmd](i)
         except Exception as e:
-            v = e.v if isinstance(e, Err) else M('testo', str(e)); JOB[i if cmd == 'scarica' else 'nav'].update(fase='errore', msg=v); STATO['err'] = v
+            v = e.v if isinstance(e, Err) else M('testo', str(e)); JOB[posto(cmd, i)].update(fase='errore', msg=v); STATO['err'] = v
 
 def accoda(cmd, i):
     with lock:
-        k = i if cmd == 'scarica' else 'nav'
+        k = posto(cmd, i)
         if any(x == (cmd, i) for x in coda) or JOB.get(k, {}).get('fase') in ('attesa', 'scarico', 'converto', 'copio'): return
         JOB[k] = dict(fase='attesa', pct=0, msg=M('testo', '')); coda.append((cmd, i))
 
@@ -305,7 +352,7 @@ def guardiano(apri):
             if apri: apri_finestra()
             s = sul_nav(d)
             if os.path.isdir(os.path.join(d, 'CRLAB')):
-                scrivi_ora(d)
+                scrivi_ora(d); perc_su_sd(d)
                 try: app_su_sd(d)              # app del navigatore sempre alla versione di questo programma
                 except OSError as e: STATO['err'] = M('testo', str(e))
             tutte = sorted({q.get('id') for q in s.values()} & set(Z))
@@ -337,28 +384,40 @@ def avvio_cambia():
 def stato():
     d = navigatore(); a = avvio_file()
     r = [dict(id=z['id'], su=z['su'], nome=z['nome'], en=z['en'], byte=z['byte'], figli=z['figli'], grande=z['byte'] > MAX, job=JOB.get(z['id']), pronta=(info(z['id']) or {}).get('data') if os.path.isdir(os.path.join(MAPPE, z['id'])) else None) for z in Z.values()]
-    return dict(zone=r, cont=CONT, nav=d, mappe=[dict(id=q.get('id'), nome=q.get('nome'), data=q.get('data')) for q in sul_nav(d).values()] if d else [], lav=JOB.get('nav'), msg=STATO['msg'], err=STATO['err'], auto=STATO['auto'], avvio=None if not a else os.path.exists(a))
+    return dict(zone=r, cont=CONT, nav=d, mappe=[dict(id=q.get('id'), nome=q.get('nome'), data=q.get('data')) for q in sul_nav(d).values()] if d else [], lav=JOB.get('nav'), perc=dict(k=PERC['k'], ids=PERC['ids'], ora=chiave(pronte()) if pronte() else None, job=JOB.get('perc'), lista=percorsi()), msg=STATO['msg'], err=STATO['err'], auto=STATO['auto'], avvio=None if not a else os.path.exists(a))
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def out(self, b, t='application/json', c=200):
-        self.send_response(c); self.send_header('Content-Type', t + '; charset=utf-8'); self.send_header('Content-Length', str(len(b))); self.send_header('Cache-Control', 'no-store'); self.end_headers(); self.wfile.write(b)
+        self.send_response(c); self.send_header('Content-Type', t + ('; charset=utf-8' if t[:4] != 'appl' or 'json' in t else '')); self.send_header('Content-Length', str(len(b))); self.send_header('Cache-Control', 'no-store'); self.end_headers(); self.wfile.write(b)
     def ok(self): return self.headers.get('Host', '').split(':')[0] in ('127.0.0.1', 'localhost')
     def do_GET(self):
         if not self.ok(): return self.out(b'', c=403)
         if self.path == '/': return self.out(open(os.path.join(QUI, 'pagina.html'), encoding='utf-8').read().replace('@@TOKEN@@', TOKEN).replace('@@LINGUE@@', open(os.path.join(QUI, 'lingue.json'), encoding='utf-8').read()).encode(), 'text/html')
         if self.path == '/stato': return self.out(json.dumps(stato()).encode())
         if self.path == '/chi': return self.out(b'crossroad-nav ' + __version__.encode())
+        if self.path == '/motore.js': return self.out(open(os.path.join(QUI, 'motore.js'), 'rb').read(), 'text/javascript')
+        if self.path == '/motore.wasm': return self.out(open(os.path.join(QUI, 'motore.wasm'), 'rb').read(), 'application/wasm')
+        if self.path.startswith('/mappa?'):
+            q = urllib.parse.parse_qs(self.path[7:])
+            try: b = pezzo(q['f'][0], int(q['o'][0]), int(q['n'][0]))
+            except (KeyError, ValueError, OSError): b = None
+            return self.out(b, 'application/octet-stream') if b is not None else self.out(b'', c=404)
         self.out(b'', c=404)
     def do_POST(self):
         if not self.ok() or self.headers.get('X-Token') != TOKEN: return self.out(b'{}', c=403)
-        q = json.loads(self.rfile.read(min(4096, int(self.headers.get('Content-Length') or 0))) or b'{}'); c, i = q.get('cmd'), q.get('id')
+        q = json.loads(self.rfile.read(min(65536, int(self.headers.get('Content-Length') or 0))) or b'{}'); c, i = q.get('cmd'), q.get('id')
         if c == 'scarica' and i in Z and Z[i]['byte'] <= MAX: accoda(c, i)
         elif c == 'installa' and isinstance(i, list) and all(isinstance(x, str) and x in Z for x in i): accoda(c, sorted(set(i)))
+        elif c == 'prepara': accoda(c, '')
+        elif c == 'perc_salva' and isinstance(i, dict):
+            try: perc_salva(i)
+            except (KeyError, ValueError, TypeError, IndexError): return self.out(b'{}', c=400)
+        elif c == 'perc_via': perc_scrivi([x for x in percorsi() if x['id'] != i])
         elif c == 'annulla':
             ferma.set()
             with lock:
-                for c_, k in coda: JOB[k if c_ == 'scarica' else 'nav'].update(fase='errore', msg=M('annullato'))
+                for c_, k in coda: JOB[posto(c_, k)].update(fase='errore', msg=M('annullato'))
                 coda.clear()
         elif c == 'auto': STATO['auto'] = not STATO['auto']; json.dump({'auto': STATO['auto']}, open(CFG, 'w'))
         elif c == 'avvio': avvio_cambia()

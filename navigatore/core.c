@@ -1,8 +1,10 @@
 /* CrossRoad LAB NAV - motore: mappa vettoriale, percorsi A*, ricerca. Solo numeri interi. */
 #include "tab.h"
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned u32; typedef long long i64; typedef unsigned long long u64;
+#ifndef SW
 #define SW 320
 #define SH 240
+#endif
 #define NULLP ((void*)0)
 /* piattaforma */
 void*p_alloc(u32 n); void p_free(void*p); int p_open(const char*n); int p_read(int h,u32 off,void*b,u32 n); u32 p_size(int h);
@@ -205,8 +207,9 @@ static const u8 RM[7]={17,14,11,10,9,7,4};
 static int pbuf[2*4096];
 static struct{short x,y,w;u32 nm;}lab[40];static int nlab;
 static int labFree(int x,int y,int w){for(int i=0;i<nlab;i++)if(x<lab[i].x+lab[i].w+6&&lab[i].x<x+w+6&&iabs(y-lab[i].y)<13)return 0;if(nlab<40){lab[nlab].x=x;lab[nlab].y=y;lab[nlab].w=w;lab[nlab].nm=0;nlab++;}return 1;}
+static int mapKeep; /* aggiunge al disegno gia' fatto (programma per PC, piu' zone insieme) */
 static void map_draw(int labels){
-  for(int i=clT*SW;i<clB*SW;i++)fb[i]=BG; if(!haveMap)return;
+  if(!mapKeep)for(int i=clT*SW;i<clB*SW;i++)fb[i]=BG; if(!haveMap)return;
   int U=UPP[vz],lv=U<=48?0:U<=260?1:U<=1200?2:3,sz=lv==0?14:lv==1?16:lv==2?18:21,sh=lv==0?0:lv==1?2:lv==2?4:7;
   int mx=1<<30,my=1<<30,Mx=0,My=0;for(int i=0;i<4;i++){int x,y;inv(i&1?SW:0,i&2?clB:clT,&x,&y);mx=imin(mx,x);my=imin(my,y);Mx=imax(Mx,x);My=imax(My,y);}
   Slot*ts[36];int ox[36],oy[36],nt=0;
@@ -214,7 +217,7 @@ static void map_draw(int labels){
   static const u16 PC[3]={G_(20),C565(12,24,16),C565(18,28,40)};
   for(int ty=0;ty<3;ty++)for(int i=0;i<nt;i++){u8*d=ts[i]->d;for(u32 o=ts[i]->ty[ty];o<ts[i]->ty[ty+1];){int n=*(u16*)(d+o+2);short*q=(short*)(d+o+8);o+=8+4*n;int st=n>4096?(n+4095)/4096:1,k=0;
       for(int j=0;j<n;j+=st,k++)prj(ox[i]+((int)q[2*j]<<sh),oy[i]+((int)q[2*j+1]<<sh),pbuf+2*k);poly(pbuf,k,PC[ty]);}}
-  nlab=0;
+  if(!mapKeep)nlab=0;
   for(int pass=0;pass<2;pass++)for(int ty=3;ty<14;ty++){
     if(ty<7&&pass)continue;if(ty<7&&ty==5)continue;int cl=ty>=7?imin(6,13-ty):6,w,cc;
     if(ty==3){w=12;cc=PC[2];}else if(ty==4){w=8;cc=G_(52);}else if(ty==6){w=6;cc=G_(36);}
@@ -263,6 +266,7 @@ static Route R_[3];static int nR,selR;
 #define LB (1<<18)
 #define HB (1<<19)
 typedef struct{u32 key,g,par,ov,via;u32 st;}Lab;static Lab*lb;static u32*hsh;static struct Hp{u32 f,l;}*hp;static u32 nl,nh;
+static int tMwy,tZtl; /* scelte fatte sul PC per il percorso in corso: evita autostrade, passa anche nelle ZTL */
 static int cfgToll,cfgMwy; /* evita pedaggi / autostrade */
 void ui_routing(u32 n);
 static int rtInit(void){if(!lb)lb=p_alloc(LB*sizeof(Lab));if(!hsh)hsh=p_alloc(HB*4);if(!hp)hp=p_alloc(HB*8);for(int i=0;i<3;i++)if(!R_[i].p)R_[i].p=p_alloc(RPM*sizeof(RP));return lb&&hsh&&hp&&R_[0].p&&R_[1].p&&R_[2].p;}
@@ -274,7 +278,7 @@ static int full; /* tabella piena */
 static void relax(u32 key,u32 g,u32 par,u32 ov,u32 via,int x,int y){u32 h=(key*2654435761u)>>13;while(hsh[h]){Lab*l=lb+hsh[h]-1;if(l->key==key){if(l->st||l->g<=g)return;l->g=g;l->par=par;l->via=via;if(ov!=~0u)l->ov=ov;hpush(g+heur(x,y),hsh[h]-1);return;}h=(h+1)&(HB-1);}
   if(nl>=LB){full=1;return;}Lab*l=lb+nl;l->key=key;l->g=g;l->par=par;l->ov=ov;l->via=via;l->st=0;hsh[h]=++nl;hpush(g+heur(x,y),nl-1);}
 static int cfgZtl=1;
-static u32 ecost(int tm,int len,int tl,int fl){u32 c=tm+(prof==2?len*39/100+tl*3:0);if(fl&192){if((fl&64)&&cfgZtl)c=c*12+600;else if(fl&128)c=c*6+300;}return c;}
+static u32 ecost(int tm,int len,int tl,int fl){u32 c=tm+(prof==2?len*39/100+tl*3:0);if(fl&192){if((fl&64)&&cfgZtl&&!tZtl)c=c*12+600;else if(fl&128)c=c*6+300;}return c;}
 static int banned(int fl){return (noT&&(fl&32))||(noM&&(fl&7)==0);}
 #define GOAL 0xFFFFFFF0u
 #define TK 0xC0000000u
@@ -381,14 +385,15 @@ static int linkBest(int sx,int sy,int zd,int dx,int dy,int v,TV*rest){static TV 
       p_free(X);}}
   if(!zRow(curZn,sx,sy,v,0,w))return -1;int best=-1;u32 bt=~0u;for(int g=0;g<ng;g++)if(gt[g].a==curZn&&gv[g].t!=~0u&&w[gt[g].oi].t!=~0u){u32 t=w[gt[g].oi].t+gv[g].t;if(t<bt){bt=t;best=g;}}
   if(best>=0)*rest=gv[best];return best;}
+static int plM; /* tipo di percorso quando se ne calcola uno solo: 0 veloce, 1 senza pedaggi, 2 economico */
 static int plan(int sx,int sy,int head,int dx,int dy,int alt){ /* alt: calcola alternative */
   Snap S,D;nR=0;setMpu(sy);if(!rtInit())return 0;int sn=nearest(sx,sy,m2u(1500),head,&S);
   if(nz>1&&(!sn||S.off>m2u(80))){int z=zoneBest(sx,sy,curZn);if(z!=curZn){if(!zoneGo(z))return 0;setMpu(sy);sn=nearest(sx,sy,m2u(1500),head,&S);}}
   if(!sn)return 0;int zd=zoneBest(dx,dy,curZn),far=zd!=curZn;if(!far&&!nearest(dx,dy,m2u(1500),-1,&D))return 0;
   static const char*const nm[3]={"VELOCE","NO PEDAGGIO","ECONOMICO"};
-  for(int i=0;i<(alt?far?2:3:1);i++){int pr=i==2?2:0,nt=cfgToll||i==1,g=-1;TV w={0,0,0};if(i==1&&(cfgToll||(nR&&!(R_[0].toll+R_[0].xc))))continue;Route*r=R_+nR;
-    if(far){int v=nt||cfgMwy;g=linkBest(sx,sy,zd,dx,dy,v,&w);if(g<0&&v&&i!=1)g=linkBest(sx,sy,zd,dx,dy,0,&w);if(g<0||!gSnap(gt+g,&D))continue;}
-    int ok=0;for(int q=0;q<3&&!ok;q++)ok=route1(r,&S,&D,pr,q==2?0:nt,q==2?0:cfgMwy,q==0?4000:q==1?15000:15000);
+  for(int i=alt?0:plM,ie=alt?far?2:3:i+1;i<ie;i++){int pr=i==2?2:0,nt=cfgToll||i==1,g=-1;TV w={0,0,0};if(alt&&i==1&&(cfgToll||(nR&&!(R_[0].toll+R_[0].xc))))continue;Route*r=R_+nR;
+    if(far){int v=nt||(cfgMwy||tMwy);g=linkBest(sx,sy,zd,dx,dy,v,&w);if(g<0&&v&&(i!=1||!alt))g=linkBest(sx,sy,zd,dx,dy,0,&w);if(g<0||!gSnap(gt+g,&D))continue;}
+    int ok=0;for(int q=0;q<3&&!ok;q++)ok=route1(r,&S,&D,pr,q==2?0:nt,q==2?0:(cfgMwy||tMwy),q==0?4000:q==1?15000:15000);
     if(!ok)continue;r->gz=g;r->xt=w.t*40;r->xl=w.l*100;r->xc=w.c*100;scpy(r->lab,nm[i],14);int dup=0;for(int j=0;j<nR;j++)if(iabs((int)(R_[j].len+R_[j].xl-r->len-r->xl))<60&&R_[j].toll+R_[j].xc==r->toll+r->xc)dup=1;if(!dup)nR++;}
   selR=0;return nR;}
 
