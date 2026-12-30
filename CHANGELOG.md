@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.5.0
+
+- Navigator: new touch screen calibration with our own graphics, which replaces the system one that did not open. Five targets, an accuracy check and a free test before saving.
+- If the touch is too far off to use the menus, keep a finger still on the home screen for 8 seconds to start it.
+
 ## 4.4.0
 
 - Several areas on the navigator at the same time, linked together: the app knows where the roads cross from one area to the next and changes area by itself while driving.

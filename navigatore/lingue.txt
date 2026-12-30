@@ -109,7 +109,6 @@ mai|never|nunca|jamais|nie|nunca|никогда|从不|しない
 Data e ora|Date and time|Fecha y hora|Date et heure|Datum und Uhrzeit|Data e hora|Дата и время|日期和时间|日付と時刻
 DATA E ORA|DATE AND TIME|FECHA Y HORA|DATE ET HEURE|DATUM UND UHRZEIT|DATA E HORA|ДАТА И ВРЕМЯ|日期和时间|日付と時刻
 Calibra lo schermo|Calibrate screen|Calibrar pantalla|Calibrer l'écran|Touchscreen kalibrieren|Calibrar ecrã|Калибровка экрана|校准屏幕|画面の調整
-Calibrazione non disponibile|Calibration not available|Calibración no disponible|Calibrage indisponible|Kalibrierung nicht verfügbar|Calibração indisponível|Калибровка недоступна|无法校准|調整できません
 Apri subito il navigatore|Open navigation at start|Abrir navegador al inicio|Ouvrir la carte au départ|Navigation direkt öffnen|Abrir navegador ao iniciar|Сразу открывать карту|启动后直接导航|起動時にナビを開く
 Info di sistema|System info|Info del sistema|Infos système|Systeminfo|Info do sistema|О системе|系统信息|システム情報
 INFO DI SISTEMA|SYSTEM INFO|INFO DEL SISTEMA|INFOS SYSTÈME|SYSTEMINFO|INFO DO SISTEMA|О СИСТЕМЕ|系统信息|システム情報
@@ -147,3 +146,12 @@ TORNA ALLA HOME|BACK TO HOME|VOLVER AL INICIO|RETOUR À L'ACCUEIL|ZUR STARTSEITE
 Pedaggio|Toll|Peaje|Péage|Maut|Portagem|Оплата|过路费|通行料
 Percorso senza pedaggi|Route without tolls|Ruta sin peajes|Trajet sans péage|Route ohne Maut|Percurso sem portagens|Маршрут без оплаты|路线无收费|無料のルート
 CAMBIO ZONA|CHANGING AREA|CAMBIO DE ZONA|CHANGEMENT DE ZONE|GEBIETSWECHSEL|MUDANÇA DE ZONA|СМЕНА ЗОНЫ|切换区域|地域の切り替え
+CALIBRA LO SCHERMO|CALIBRATE SCREEN|CALIBRAR PANTALLA|CALIBRER L'ÉCRAN|KALIBRIERUNG|CALIBRAR ECRÃ|КАЛИБРОВКА ЭКРАНА|校准屏幕|画面の調整
+Tocca il centro del bersaglio|Touch the centre of the target|Toca el centro del blanco|Touchez le centre de la cible|Mitte des Ziels berühren|Toque no centro do alvo|Коснитесь центра мишени|请触摸靶心|的の中心をタッチ
+Non era precisa: riproviamo|Not accurate: let's try again|No fue precisa: repetimos|Pas assez précis : on recommence|Zu ungenau: noch einmal|Pouco preciso: vamos repetir|Неточно: повторим|不够准确，请重试|ずれています。もう一度
+Si annulla tra|Cancels in|Se cancela en|Annulation dans|Abbruch in|Cancela em|Отмена через|自动取消|自動キャンセルまで
+Prova a toccare lo schermo|Try touching the screen|Prueba a tocar la pantalla|Essayez de toucher l'écran|Bildschirm testen|Experimente tocar no ecrã|Коснитесь экрана для проверки|请试着触摸屏幕|画面をタッチして確認
+Il segno deve stare sotto il dito|The mark must be under your finger|La marca debe estar bajo el dedo|La marque doit être sous le doigt|Die Markierung muss unter dem Finger sein|A marca deve ficar sob o dedo|Метка должна быть под пальцем|标记应在手指下方|印が指の下にあれば正常です
+RIFAI|REDO|REPETIR|REFAIRE|NEU|REPETIR|ЗАНОВО|重做|やり直す
+Schermo calibrato|Screen calibrated|Pantalla calibrada|Écran calibré|Bildschirm kalibriert|Ecrã calibrado|Экран откалиброван|屏幕已校准|画面を調整しました
+Salvataggio non riuscito|Could not save|No se pudo guardar|Échec de l'enregistrement|Speichern fehlgeschlagen|Não foi possível guardar|Не удалось сохранить|保存失败|保存できませんでした

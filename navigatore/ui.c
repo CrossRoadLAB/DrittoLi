@@ -1,11 +1,11 @@
 #define NOME "DrittoLi"
-#define VERS "4.4"
+#define VERS "4.5"
 static int vSay(const char*a,const char*b,const char*c,const char*d);
 int p_say(const char*const*f,int n);u32 p_utc(void); void p_setutc(u32 t);
 /* riquadro in stile Live Recording Editor: angoli stretti e bordo sottile */
 static void pan(int x,int y,int w,int h,int r,u16 c){if(c==ACC||c==RED||c==GRN){rrect(x,y,w,h,3,c);return;}rrect(x,y,w,h,3,LINE_);rrect(x+1,y+1,w-2,h-2,2,c);}
 /* CrossRoad LAB NAV - schermate */
-enum{S_SPLASH,S_MAP,S_DEST,S_KEYS,S_LIST,S_PREV,S_SET,S_NOMAP,S_PC,S_LANG,S_HOME,S_SYS,S_CLK,S_INFO,S_GPS};
+enum{S_SPLASH,S_MAP,S_DEST,S_KEYS,S_LIST,S_PREV,S_SET,S_NOMAP,S_PC,S_LANG,S_HOME,S_SYS,S_CLK,S_INFO,S_GPS,S_CAL};
 static int scr=S_SPLASH,follow=1,navOn,dirty=1,cfgAuto=1,cfgHead=1,cfgBeep=1,cfgZoom=1,cfgSim,setPg;
 /* posizione */
 static int gFix,gSat,gX,gY,gKmh,gHead,gSeen;static u32 gMs;static int cfgVoice=1,clkOk,cfgSign=1,curLim,sgI=-1,sgD,sgBeep=-1;
@@ -276,6 +276,29 @@ static void drGps(void){hdr(_("SATELLITI GPS"));u32 t=p_ms();int data=gNm&&t-gNm
   int n=imin(12,svN),w=24,x0=(SW-12*w)/2;for(int i=0;i<12;i++){int x=x0+i*w;rrect(x+3,68,w-6,78,2,PANEL);if(i<n){int s=imin(50,svS[i]),hh=s*78/50;if(s)rrect(x+3,68+78-hh,w-6,hh,2,s>=30?GRN:s>=20?AMB:G_(110));char b[8];pn(b,svP[i]);textc(&FS,x,w,149,b,s?TXT:MUT);if(s){pn(b,s);textc(&FS,x,w,s>40?68+78-hh+2:68+78-hh-14,b,s>40?BG:TXT);}}}
   char b[80],*p=ps(ps(b,_("In vista"))," ");p=pn(p,svN);p=ps(ps(ps(p,"   "),_("con segnale"))," ");p=pn(p,svGood(1));p=ps(ps(ps(p,"   "),_("usati"))," ");pn(p,gFix?gSat:0);textc(&FS,0,SW,167,b,MUT);
   textc(&FS,0,SW,184,_("La prima volta pu\xF2 volerci un quarto d'ora"),MUT);btn(8,204,304,32,"RIAVVIA IL GPS",ACC,INK);}
+/* ---- calibrazione: l'app corregge da se' i tocchi, senza toccare il driver. x' = (a*x+b*y+c)/65536, y' = (d*x+e*y+f)/65536 */
+static struct{u32 mg;int m[6];}tc={0x31434C43u,{65536,0,0,0,65536,0}},tcO;
+static int cSt,cErr,cN,cX,cY,cWait,cDot,cDx,cDy,cP[4][2];static u32 cT,tDn;
+static const short CT[5][2]={{24,24},{296,24},{296,216},{24,216},{160,120}};
+static void tFix(int*x,int*y){int a=*x,b=*y,*m=tc.m;*x=imax(0,imin(SW-1,(int)(((i64)m[0]*a+(i64)m[1]*b+m[2]+32768)>>16)));*y=imax(0,imin(SH-1,(int)(((i64)m[3]*a+(i64)m[4]*b+m[5]+32768)>>16)));}
+static void tLoad(void){static struct{u32 mg;int m[6];}q;if(p_load("TOCCO.DAT",&q,sizeof q)==(int)sizeof q&&q.mg==tc.mg&&q.m[0]>30000&&q.m[0]<140000&&q.m[4]>30000&&q.m[4]<140000)mcpy(tc.m,q.m,sizeof q.m);}
+static void calGo(int wait){mcpy(&tcO,&tc,sizeof tc);cSt=cErr=cN=cDot=0;cWait=wait;cT=p_ms();scr=S_CAL;dirty=1;}
+static void calEnd(int ok){if(ok){int s=p_save("TOCCO.DAT",&tc,sizeof tc);say(s?"Schermo calibrato":"Salvataggio non riuscito");}else mcpy(&tc,&tcO,sizeof tc);scr=S_SYS;dirty=1;}
+/* minimi quadrati sui 4 punti; 0 se i tocchi non tornano */
+static int calFit(void){int mx=0,my=0;for(int i=0;i<4;i++){mx+=cP[i][0];my+=cP[i][1];}i64 A=0,B=0,C=0,P[2]={0,0},Q[2]={0,0};for(int i=0;i<4;i++){i64 x=4*cP[i][0]-mx,y=4*cP[i][1]-my;A+=x*x;B+=x*y;C+=y*y;for(int k=0;k<2;k++){int t=CT[i][k]-(k?120:160);P[k]+=x*t;Q[k]+=y*t;}}
+  i64 D=A*C-B*B;if(D<=0)return 0;D>>=12;if(!D)return 0;static int m[6];for(int k=0;k<2;k++){int a=(int)(((P[k]*C-Q[k]*B)>>4)*1024/D),b=(int)(((Q[k]*A-P[k]*B)>>4)*1024/D);m[3*k]=a;m[3*k+1]=b;m[3*k+2]=(k?120:160)*65536-(int)(((i64)a*mx+(i64)b*my)/4);}
+  if(m[0]<39000||m[0]>110000||m[4]<39000||m[4]>110000||iabs(m[1])>20000||iabs(m[3])>20000)return 0;
+  for(int i=0;i<4;i++)for(int k=0;k<2;k++){int v=(int)(((i64)m[3*k]*cP[i][0]+(i64)m[3*k+1]*cP[i][1]+m[3*k+2])>>16);if(iabs(v-CT[i][k])>12)return 0;}
+  mcpy(tc.m,m,sizeof m);return 1;}
+static void calTouch(int ev,int x,int y){cT=p_ms();if(cWait){if(ev==2)cWait=0;return;}
+  if(cSt>=5){int a=x,b=y;tFix(&a,&b);cDot=1;cDx=a;cDy=b;dirty=1;if(ev==2&&b<34&&a<44)calEnd(0);else if(ev==2&&b>=196){if(a<156){mcpy(&tc,&tcO,sizeof tc);cSt=cErr=cDot=0;}else calEnd(1);}return;}
+  if(ev==0){cN=0;cX=cY=0;}if(ev<2||!cN){cX+=x;cY+=y;cN++;}dirty=1;if(ev<2)return;int a=(cX+cN/2)/cN,b=(cY+cN/2)/cN;cN=0;
+  if(cSt<4){cErr=0;cP[cSt][0]=a;cP[cSt][1]=b;if(++cSt==4&&!calFit()){cSt=0;cErr=1;}return;}
+  tFix(&a,&b);if(iabs(a-160)>14||iabs(b-120)>14){mcpy(&tc,&tcO,sizeof tc);cSt=0;cErr=1;}else{cSt=5;cDot=0;}}
+static void drCal(void){rect(0,0,SW,SH,BG);char b[24],*p;if(cSt>=5){hdr(_("CALIBRA LO SCHERMO"));textc(&FM,0,SW,64,_("Prova a toccare lo schermo"),TXT);textc(&FS,0,SW,86,_("Il segno deve stare sotto il dito"),MUT);btn(8,204,146,30,"RIFAI",PANEL2,TXT);btn(160,204,152,30,"SALVA",ACC,INK);if(cDot){ln(cDx-14,cDy,cDx+14,cDy,20,GRN);ln(cDx,cDy-14,cDx,cDy+14,20,GRN);disc(cDx,cDy,4,GRN);}return;}
+  int x=CT[cSt][0],y=CT[cSt][1],on=cN>0;u16 k=on?GRN:ACC;for(int i=0;i<4;i++)if(i<cSt)disc(CT[i][0],CT[i][1],3,GRN);disc(x,y,15,k);disc(x,y,13,BG);ln(x-20,y,x-5,y,18,k);ln(x+5,y,x+20,y,18,k);ln(x,y-20,x,y-5,18,k);ln(x,y+5,x,y+20,18,k);disc(x,y,on?4:2,k);
+  int o=cSt==4?-74:0;textc(&FM,0,SW,92+o,_("CALIBRA LO SCHERMO"),ACC);textc(&FM,0,SW,114+o,_("Tocca il centro del bersaglio"),TXT);if(cErr)textc(&FS,0,SW,cSt==4?178:138,_("Non era precisa: riproviamo"),AMB);
+  p=pn(b,cSt+1);p=ps(p,"/5");textc(&FS,0,SW,cSt==4?160:156,b,MUT);int q=(int)(p_ms()-cT)/1000;if(q>12){char c[120];p=ps(ps(c,_("Si annulla tra"))," ");p=pn(p,imax(0,30-q));ps(p," s");textc(&FS,0,SW,cSt==4?194:174,c,MUT);}}
 static void sReset(void){cfgToll=cfgMwy=cfgSim=0;cfgAuto=cfgHead=cfgZoom=cfgVoice=cfgBeep=cfgSign=cfgZtl=1;sBri=7;sVol=8;sTap=sOff=sOpen=0;sTz=99;sApply();saveCf();say("Impostazioni ripristinate");}
 static void drLang(void){hdr(_("LINGUA"));for(int i=0;i<9;i++){int x=8+i%2*154,y=42+i/2*39,s=i==lang;pan(x,y,i==8?304:150,34,3,s?ACC:PANEL2);textc(&FM,x,i==8?304:150,y+9,NAT[i],s?BG:TXT);}}
 static void drNo(void){hdr(_("NESSUNA MAPPA"));logo(160,86,22,0);textc(&FM,0,SW,126,_("Collega il navigatore al PC"),TXT);textc(&FS,0,SW,148,_("e avvia \"Aggiorna mappe\""),MUT);btn(40,176,240,34,"MODALIT\xC0 PC",ACC,INK);}
@@ -292,17 +315,17 @@ static void drPc(void){rect(0,0,SW,SH,BG);{char v[12];ps(pn(ps(ps(v,VERS),"-"),p
   /* cavo e dati che scorrono */
   {int x0,y0,x,y;cavo(0,&x0,&y0);for(int k=2;k<=64;k+=2){cavo(k,&x,&y);ln(x0,y0,x,y,26,G_(90));x0=x;y0=y;}for(int q=0;q<3;q++){cavo((t*4+q*22)%64,&x,&y);disc(x,y,3,GRN);}rrect(138,72,11,10,2,ACC);rrect(209,72,11,10,2,ACC);}
   textc(&FL,0,SW,118,_("MODALIT\xC0 PC"),ACC);textc(&FS,0,SW,144,_("Collega il cavo e apri sul PC"),MUT);textc(&FS,0,SW,159,"\"Aggiorna mappe\"",ACC);btn(40,181,240,34,"TORNA AL NAVIGATORE",ACC,INK);textc(&FS,0,SW,222,_(pcPh==5?"Il disco non compare? Tocca qui":"riparte da solo quando stacchi il cavo"),pcPh==5?AMB:MUT);}
-static void ui_draw(void){clT=0;clB=SH;switch(scr){case S_MAP:drMap();break;case S_DEST:drDest();break;case S_KEYS:drKeys();break;case S_LIST:drList();break;case S_PREV:drPrev();break;case S_SET:case S_SYS:drSet();drawToast();break;case S_HOME:drHome();break;case S_CLK:drClk();break;case S_INFO:drInfo();break;case S_GPS:drGps();break;case S_NOMAP:drNo();break;case S_PC:drPc();break;case S_LANG:drLang();break;}drBat();p_present();}
+static void ui_draw(void){clT=0;clB=SH;switch(scr){case S_MAP:drMap();break;case S_DEST:drDest();break;case S_KEYS:drKeys();break;case S_LIST:drList();break;case S_PREV:drPrev();break;case S_SET:case S_SYS:drSet();drawToast();break;case S_HOME:drHome();break;case S_CLK:drClk();break;case S_INFO:drInfo();break;case S_GPS:drGps();break;case S_CAL:drCal();break;case S_NOMAP:drNo();break;case S_PC:drPc();break;case S_LANG:drLang();break;}if(scr!=S_CAL)drBat();p_present();}
 
 /* ---- tocco ---- */
 static int dnx,dny,drag,lx_,ly_;
 static u32 idT;static int dark;
 static void wake(void){idT=p_ms();if(dark){dark=0;p_bright(sBri);}}
-static void ui_down(int x,int y){if(dark){wake();drag=1;return;}idT=p_ms();if(sTap)p_beep(2);dnx=lx_=x;dny=ly_=y;drag=0;if(batW)return;dRok=0;if(scr==S_KEYS){if(y>=105){int k=kAt(x,y);if(k>=0){kHi=k;kD=idT;kShow(k,1);kDo(k);}}else if(y>=32&&(y-32)/36<imin(nrs,2)){dR=rs[(y-32)/36];dRok=1;}}else if(scr==S_LIST&&y>=34&&y<204&&lsOff+(y-34)/34<nrs){dR=rs[lsOff+(y-34)/34];dRok=1;}}
-static void ui_move(int x,int y){if(scr!=S_MAP&&scr!=S_PREV)return;if(!drag&&iabs(x-dnx)+iabs(y-dny)<14)return;if(scr==S_MAP&&!drag&&(dny<52||dny>SH-34))return;if(scr==S_PREV&&(dny<30||dny>122))return;drag=1;int a,b,c,d;inv(lx_,ly_,&a,&b);inv(x,y,&c,&d);vx+=a-c;vy+=b-d;if(scr==S_MAP)follow=0;lx_=x;ly_=y;dirty=1;}
+static void ui_down(int x,int y){if(dark){wake();drag=1;return;}idT=p_ms();tDn=idT|1;if(scr==S_CAL){drag=0;calTouch(0,x,y);return;}tFix(&x,&y);if(sTap)p_beep(2);dnx=lx_=x;dny=ly_=y;drag=0;if(batW)return;dRok=0;if(scr==S_KEYS){if(y>=105){int k=kAt(x,y);if(k>=0){kHi=k;kD=idT;kShow(k,1);kDo(k);}}else if(y>=32&&(y-32)/36<imin(nrs,2)){dR=rs[(y-32)/36];dRok=1;}}else if(scr==S_LIST&&y>=34&&y<204&&lsOff+(y-34)/34<nrs){dR=rs[lsOff+(y-34)/34];dRok=1;}}
+static void ui_move(int x,int y){if(scr==S_CAL){calTouch(1,x,y);return;}tFix(&x,&y);if(iabs(x-dnx)+iabs(y-dny)>24)tDn=0;if(scr!=S_MAP&&scr!=S_PREV)return;if(!drag&&iabs(x-dnx)+iabs(y-dny)<14)return;if(scr==S_MAP&&!drag&&(dny<52||dny>SH-34))return;if(scr==S_PREV&&(dny<30||dny>122))return;drag=1;int a,b,c,d;inv(lx_,ly_,&a,&b);inv(x,y,&c,&d);vx+=a-c;vy+=b-d;if(scr==S_MAP)follow=0;lx_=x;ly_=y;dirty=1;}
 static int in(int x,int y,int a,int b,int w,int h){return x>=a&&x<a+w&&y>=b&&y<b+h;}
 static void openKeys(void){kn=0;kb[0]=0;kNum=0;kPend=0;kHi=-1;sNew();sPub();scr=S_KEYS;}
-static void ui_up(int x,int y){if(scr==S_KEYS&&!drag&&!batW&&dny>=105){int h=kHi;kHi=-1;if(h>=0){kShow(h,0);return;}if(dnx>=192&&y>=200&&nrs){lsOff=0;lsRec=0;scr=S_LIST;dirty=1;}return;}dirty=1;if(drag){drag=0;return;}if(batW){batW=0;return;}
+static void ui_up(int x,int y){tDn=0;if(scr==S_CAL){if(drag)drag=0;else calTouch(2,x,y);return;}tFix(&x,&y);if(scr==S_KEYS&&!drag&&!batW&&dny>=105){int h=kHi;kHi=-1;if(h>=0){kShow(h,0);return;}if(dnx>=192&&y>=200&&nrs){lsOff=0;lsRec=0;scr=S_LIST;dirty=1;}return;}dirty=1;if(drag){drag=0;return;}if(batW){batW=0;return;}
   switch(scr){
   case S_MAP:{int by=navOn?60:52;if(in(x,y,0,by-2,46,40)){cfgVoice^=1;if(!cfgVoice)p_say(0,0);say(cfgVoice?"Voce attivata":"Voce disattivata");if(cfgVoice&&navOn)vTurn(-1);saveCf();return;}if(in(x,y,274,by,46,36)){cfgZoom=0;if(vz)vz--;return;}if(in(x,y,274,by+38,46,36)){cfgZoom=0;if(vz<NZ-1)vz++;return;}if(!follow&&in(x,y,274,by+76,46,38)){follow=1;cfgZoom=1;return;}
     if(!navOn&&in(x,y,150,SH-32,170,32)){gpsB=S_MAP;scr=S_GPS;return;}
@@ -320,7 +343,7 @@ static void ui_up(int x,int y){if(scr==S_KEYS&&!drag&&!batW&&dny>=105){int h=kHi
     switch(k){case I_LANG:scr=S_LANG;break;case I_BRI:case I_VOL:{int d=x<180?0:x<236?-1:x>=270?1:0;if(k==I_BRI)sBri=imax(1,imin(8,sBri+d));else sVol=imax(0,imin(10,sVol+d));sApply();if(k==I_VOL&&d)p_beep(0);saveCf();break;}
     case I_OFF:sOff=sOff==0?1:sOff==1?2:sOff==2?5:sOff==5?10:0;saveCf();break;case I_CLK:ckLoad();scr=S_CLK;break;case I_INFO:scr=S_INFO;break;case I_GPS:gpsB=S_SYS;scr=S_GPS;break;
     case I_RST:if(rstT&&p_ms()-rstT<6000){rstT=0;sReset();}else{rstT=p_ms();say("Tocca ancora per confermare");}break;
-    case I_PC:p_action(0);break;case I_CAL:saveCf();p_action(6);break;case I_QUIT:p_action(2);break;}}return;
+    case I_PC:p_action(0);break;case I_CAL:saveCf();calGo(0);break;case I_QUIT:p_action(2);break;}}return;
   case S_CLK:if(y<34){scr=S_SYS;return;}if(y>=204){ckSave();scr=S_SYS;return;}if(y>=164&&y<202){int d=x>=140&&x<186?-1:x>=274?1:0;if(d){if(sTz==99)sTz=2;else{sTz+=d;if(sTz<-24||sTz>28)sTz=99;}}return;}{int i=imin(4,imax(0,(x-6)/62));if(y>=54&&y<92)ckAdd(i,1);else if(y>=122&&y<160)ckAdd(i,-1);}return;
   case S_INFO:if(y<34)scr=S_SYS;return;
   case S_GPS:if(y<34){scr=gpsB;return;}if(y>=200){gCold=p_ms();svN=0;p_gps();}return;
@@ -346,7 +369,10 @@ static void ui_tick(void){static u32 last,lt;u32 t=p_ms();
   if(scr==S_KEYS){static u32 bl;if((t/500)!=bl||ss.st){bl=t/500;kTop(0);}}
   if(!sOff||navOn||scr==S_PC||batW){if(dark||navOn)wake();}else if(!dark&&t-idT>(u32)sOff*60000u){dark=1;p_bright(0);}
   if(scr==S_HOME||scr==S_SYS||scr==S_INFO||scr==S_GPS){static u32 m;u32 q=scr==S_GPS?1000:5000;if(t/q!=m){m=t/q;dirty=1;}if(toast[0])dirty=1;}
+  /* se i tocchi sono cosi' sballati da non riuscire a usare i menu: dito fermo 8 secondi nella schermata principale */
+  if(scr==S_HOME&&tDn&&t-tDn>8000){tDn=0;batW=0;calGo(1);}
+  if(scr==S_CAL){static u32 m;if(t-cT>30000)calEnd(0);else if(t/500!=m){m=t/500;dirty=1;}}
   if(scr==S_PC||batW)dirty=1;
   if(dirty){dirty=0;ui_draw();}}
-static void ui_pc(void){scr=S_PC;loadCf();dirty=1;ui_draw();}
-static void ui_start(void){scr=S_SPLASH;loadCf();loadZones();if(nz>1&&cf.lx)curZn=zoneBest(cf.lx,cf.ly,0);sApply();clkInit();ui_splash(1,"avvio");int ok=load();ui_splash(97,"preparo i percorsi");if(ok&&!rtInit())ok=0;ui_splash(100,"pronto");if(!ok){haveMap=0;scr=S_NOMAP;}else{gX=dX=cf.lx?cf.lx:mX;gY=dY=cf.lx?cf.ly:mY;scr=S_MAP;vz=4;}if(!sOpen)scr=S_HOME;dirty=1;}
+static void ui_pc(void){scr=S_PC;loadCf();tLoad();dirty=1;ui_draw();}
+static void ui_start(void){scr=S_SPLASH;loadCf();tLoad();loadZones();if(nz>1&&cf.lx)curZn=zoneBest(cf.lx,cf.ly,0);sApply();clkInit();ui_splash(1,"avvio");int ok=load();ui_splash(97,"preparo i percorsi");if(ok&&!rtInit())ok=0;ui_splash(100,"pronto");if(!ok){haveMap=0;scr=S_NOMAP;}else{gX=dX=cf.lx?cf.lx:mX;gY=dY=cf.lx?cf.ly:mY;scr=S_MAP;vz=4;}if(!sOpen)scr=S_HOME;dirty=1;}

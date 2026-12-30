@@ -100,7 +100,7 @@ i64 dm64(i64 a,i64 b,i64*r){u64 q,m;q=udm64(a<0?-(u64)a:a,b<0?-(u64)b:b,&m);*r=a
 DM(__aeabi_uldivmod,udm64) DM(__aeabi_ldivmod,dm64)
 
 static const W DIR[]=L"\\SDMMC\\CRLAB\\",APP[]=L"\\SDMMC\\MobileNavigator\\";
-static u32 pcT,calH,calT;static u32 hwnd,memdc;static W buf[600];static volatile int pcMode;
+static u32 pcT;static u32 hwnd,memdc;static W buf[600];static volatile int pcMode;
 static int wl(const W*s){int n=0;while(s[n])n++;return n;}
 static void wc(W*d,const W*s){while((*d++=*s++));}
 static volatile int logNew=1;
@@ -190,7 +190,6 @@ void p_action(int a){
   /* modalita' PC: chiude i file e riaccende il driver USB. Niente riavvio: su questo apparecchio il reset spegne. L'app gira gia' dalla memoria */
   if(a==0){saveCf();out(L"PC: accendo la USB");navOn=0;haveMap=0;p_say(0,0);for(int i=0;i<12;i++)p_close(i);scr=S_PC;pcMode=1;pcPh=2;pcT=GetTickCount();usbSet(0);dirty=1;}
   else if(a==2){saveCf();quit();}
-  else if(a==6){static u32 pi[4];calH=0;if(CreateProcessW(L"\\Windows\\MT3351Calibration.exe",0,0,0,0,0,0,0,0,pi)){calH=pi[0];CloseHandle(pi[1]);calT=GetTickCount();ShowWindow(hwnd,0);}else say("Calibrazione non disponibile");}
   else if(a==5){out(L"PC 5: riprovo con la USB di sistema");if(mark(FL2)){Sleep(500);KernelIoControl(0x101003Cu,0,0,0,0,0);}pcPh=3;}
   else if(a==3){pcMode=2;usbSet(1);}}
 /* ---- GPS ---- */
@@ -239,7 +238,6 @@ static void tick(void){static u32 lt;static int ln_=-1,lastA=-1;static u8 pw[64]
     static u32 lg;static int k;if(!pcMode&&k<20&&t-lg>60000){lg=t;k++;int mx=0;for(int i=0;i<svN;i++)mx=imax(mx,svS[i]);static W q[160];wsprintfW(q,L"GPS: COM%d %d righe %d stato %c fix %d in vista %d con segnale %d massimo %d data %02d/%02d/%02d",gPort,gBaud,G.nl,G.st?G.st:'-',G.fix,svN,svGood(1),mx,G.d,G.mo,G.y);out(q);}}
   if(t-lt>1000){lt=t;SystemIdleTimerReset();memset(pw,0,64);if(GetSystemPowerStatusEx(pw,1)){if(!pcMode)ui_bat(pw[0]==1,pw[2]);if(pcMode==1&&lastA!=pw[0]){wsprintfW(buf,L"PC: alimentazione %d fase %d",pw[0],pcPh);out(buf);}lastA=pw[0];}
     if(pcMode==2&&uState!=2)relaunch();}
-  if(calH&&(WaitForSingleObject(calH,0)==0||t-calT>90000)){CloseHandle(calH);calH=0;ShowWindow(hwnd,5);SetForegroundWindow(hwnd);dirty=1;}
   if(sky()&&pcMode)InvalidateRect(hwnd,0,0);
   if(pcMode==1&&pcPh)pcTick(t);
   if(!pcMode&&uState==3){static u32 lu,k;if(k<12&&t-lu>500){lu=t;k++;usbSet(1);}}
@@ -266,7 +264,7 @@ int start(u32 inst){static u32 msg[8];u32 c[10],pi[4];static W me[260];static co
   mkwav(2,1500,120,0);mkwav(0,880,900,0);mkwav(1,1175,2400,800);
   {u32 id,th=CreateThread(0,0,gps,0,0,&id);if(th)CloseHandle(th);}
   u32 t0=GetTickCount();if(pcMode)ui_pc();else ui_start();
-  {static u32 ms[8];ms[0]=32;GlobalMemoryStatus(ms);if(!pcMode){wsprintfW(buf,L"DrittoLi 4.4 (CrossRoad LAB) - schermo %dx%d - mappa %d in %u ms - RAM libera %u KB - nodi %u principali %u",GetSystemMetrics(0),GetSystemMetrics(1),haveMap,GetTickCount()-t0,ms[3]>>10,Nn,oN);out(buf);}}
+  {static u32 ms[8];ms[0]=32;GlobalMemoryStatus(ms);if(!pcMode){wsprintfW(buf,L"DrittoLi 4.5 (CrossRoad LAB) - schermo %dx%d - mappa %d in %u ms - RAM libera %u KB - nodi %u principali %u",GetSystemMetrics(0),GetSystemMetrics(1),haveMap,GetTickCount()-t0,ms[3]>>10,Nn,oN);out(buf);}}
   SetTimer(hwnd,1,40,0);
   while(GetMessageW(msg,0,0,0)>0){TranslateMessage(msg);DispatchMessageW(msg);}
 fine:TerminateProcess(66,0);return 0;}
